@@ -224,25 +224,7 @@ function makeCharacter(name,coat,hair,accent){
   for(const side of [-1,1]){const tie=makeMesh(new THREE.TorusGeometry(.145,.018,5,12),darkLeather,rig);tie.position.set(side*.18,1.72,.36);tie.rotation.y=Math.PI/2}
  }
 
- if(jackson){
-  const lantern=new THREE.Group();lantern.position.set(.48,.78,.43);rig.add(lantern);
-  const frame=makeMesh(new THREE.TorusGeometry(.12,.018,6,12),mat('#4d3827',.75),lantern);frame.scale.y=1.25;
-  const glow=makeMesh(new THREE.SphereGeometry(.075,8,6),mat('#ffd27a',.32,0,{emissive:'#ff9d27',emissiveIntensity:2.4}),lantern);glow.position.z=.01;setShadow(glow,false);
-  const lanternLight=new THREE.PointLight('#ffad45',1.1,4,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
- }
- if(james){
-  const lantern=new THREE.Group();lantern.position.set(.48,.82,.43);rig.add(lantern);
-  const frame=makeMesh(new THREE.TorusGeometry(.12,.018,6,12),mat('#252b31',.75),lantern);frame.scale.y=1.25;
-  const flame=makeMesh(new THREE.ConeGeometry(.09,.22,8),mat('#63baff',.25,0,{emissive:'#168cff',emissiveIntensity:2.8}),lantern);flame.position.y=.01;flame.rotation.z=.1;setShadow(flame,false);
-  const lanternLight=new THREE.PointLight('#4aaaff',1.2,4,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
- }
- if(sarah){
-  const staff=new THREE.Group();staff.position.set(.48,1.15,.43);staff.rotation.z=-.08;rig.add(staff);
-  const shaft=makeMesh(new THREE.CylinderGeometry(.035,.055,2.05,8),mat('#6a4429',.78),staff);shaft.position.y=.18;setShadow(shaft);
-  for(let wrap=0;wrap<3;wrap++){const vine=makeMesh(new THREE.TorusGeometry(.07,.012,5,10),mat('#4f5a32',.88),staff);vine.position.y=.38+wrap*.26;vine.rotation.x=Math.PI/2}
-  const crystal=makeMesh(new THREE.OctahedronGeometry(.13,0),materials.lilac,staff);crystal.position.y=1.28;crystal.scale.y=1.45;setShadow(crystal,false);
-  const staffLight=new THREE.PointLight('#9b72ff',1.4,4,2);staffLight.position.set(.48,2.43,.43);rig.add(staffLight);
- }
+ // The party begins unarmed and without magical or lantern equipment.
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
  return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat};
@@ -458,7 +440,7 @@ const ui={
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0,paused:false};
 const player=new THREE.Object3D();player.position.set(0,0,20);scene.add(player);
 let activeCharacterIndex=0;
-const abilities={1:{cooldownUntil:0,duration:8},2:{cooldownUntil:0,duration:12}};
+const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
 const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
@@ -603,6 +585,7 @@ function performInteract(){
 }
 function useAbility(slot){
   const ability=abilities[slot],now=performance.now();
+  if(!ability.discovered){showToast('Ability undiscovered — explore the realm');return}
   if(now<ability.cooldownUntil)return;
   ability.cooldownUntil=now+ability.duration*1000;
   const active=activeCharacter();
