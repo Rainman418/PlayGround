@@ -443,7 +443,8 @@ let activeCharacterIndex=0;
 const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
 const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
-party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
+const spawnPositions=[-1.2,0,1.2];
+party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,20);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
 window.addEventListener('keydown',e=>{
   keys[e.code]=true;
@@ -719,7 +720,9 @@ function updateMovement(dt){
  if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,30)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
  syncActiveCharacterPosition();
  const moveAngle=Math.atan2(dx,dz);
- party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{let tx=active.root.position.x,tz=active.root.position.z;if(i===1){tx-=sin*1.55;tz-=cos*1.55}if(i===2){tx+=sin*1.55;tz+=cos*1.55}c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+ party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{const companionIndex=(i-activeCharacterIndex+party.length)%party.length;const sideOffset=companionIndex===1?1.2:-1.2;const tx=active.root.position.x-Math.cos(moveAngle)*sideOffset,tz=active.root.position.z+Math.sin(moveAngle)*sideOffset;c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+ // Resolve capsule-like horizontal overlaps between every pair of characters.
+ for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++){const a=party[i].root.position,b=party[j].root.position;const dx=b.x-a.x,dz=b.z-a.z;const distance=Math.hypot(dx,dz);if(distance<1.05&&distance>0){const push=(1.05-distance)*.5;b.x+=dx/distance*push;b.z+=dz/distance*push;a.x-=dx/distance*push;a.z-=dz/distance*push}else if(distance===0){b.x+=.525;a.x-=.525}}
 }
 const desiredCamera=new THREE.Vector3(),cameraLook=new THREE.Vector3();
 function updateCamera(dt){if(state.cinematic)return;const target=activeCharacter().root.position;desiredCamera.set(target.x+Math.sin(state.yaw)*6.3,target.y+3.2,target.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(target.x-Math.sin(state.yaw)*1.2,target.y+1.25+state.pitch*2,target.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
@@ -728,7 +731,7 @@ function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.c
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
  state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=Math.PI;
- party.forEach((c,i)=>{c.root.position.set((i-1)*1.35,0,18+i*.3)});
+ party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
 }
 function updateCinematic(dt){
