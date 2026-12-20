@@ -4,14 +4,14 @@ const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.7));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 260);
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -292,7 +292,7 @@ const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
-window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
+window.addEventListener('keydown',e=>{keys[e.code]=true;setInputMode('keyboard');if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
 window.addEventListener('keyup',e=>{keys[e.code]=false;setInputMode('keyboard')});
 
 // Unified keyboard, touch, and Gamepad API input layer.
@@ -306,8 +306,8 @@ function detectControllerType(gamepad){
   const id=((`${gamepad?.id||''} ${gamepad?.mapping||''}`).toLowerCase());
   if(/dualshock|dualsense|sony|playstation|054c/.test(id))return 'playstation';
   if(/xbox|microsoft|xinput|045e/.test(id))return 'xbox';
-  // Generic standard Bluetooth/USB pads are most commonly Xbox-style layouts.
-  return gamepad?'xbox':'keyboard';
+  // Generic standard Bluetooth/USB pads use the browser's standard layout indices.
+  return gamepad?'generic':'keyboard';
 }
 function showControllerBanner(text,disconnected=false){
   if(!controllerBanner)return;
@@ -326,13 +326,13 @@ function setInputMode(mode){
     else if(mode==='xbox')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>RT</span> FIRE <i>·</i> <span>MENU</span> PAUSE';
     else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN';
   }
-  if(mobileControls)mobileControls.classList.toggle('controller-hidden',mode==='playstation'||mode==='xbox');
+  if(mobileControls)mobileControls.classList.toggle('controller-hidden',mode==='playstation'||mode==='xbox'||mode==='generic');
 }
 window.addEventListener('gamepadconnected',event=>{
   gamepadState.active=event.gamepad.index;
   const type=detectControllerType(event.gamepad);
   setInputMode(type);
-  showControllerBanner(type==='playstation'?'PlayStation controller connected':'Xbox controller connected');
+  showControllerBanner(type==='playstation'?'PlayStation controller connected':type==='xbox'?'Xbox controller connected':'Game controller connected');
 });
 window.addEventListener('gamepaddisconnected',event=>{
   if(gamepadState.active===event.gamepad.index)gamepadState.active=null;
@@ -348,7 +348,7 @@ function refreshGamepads(){
     if(gamepadState.active!==pad.index){
       gamepadState.active=pad.index;
       const type=detectControllerType(pad);setInputMode(type);
-      showControllerBanner(type==='playstation'?'PlayStation controller connected':'Xbox controller connected');
+      showControllerBanner(type==='playstation'?'PlayStation controller connected':type==='xbox'?'Xbox controller connected':'Game controller connected');
     }
   }else if(gamepadState.active!==null){
     gamepadState.active=null;setInputMode('keyboard');showControllerBanner('Controller disconnected',true);
@@ -465,24 +465,47 @@ ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.
 ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
-let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractUntil=0;
+let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractUntil=0,menuNavUntil=0;
 function updateGamepad(dt){
   const pad=refreshGamepads();if(!pad)return;
   const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
   const dead=(value,threshold=.12)=>Math.abs(value)<threshold?0:value;
-  if(Math.abs(dead(rx))>.12)state.yaw-=dead(rx)*dt*2.1;
-  if(Math.abs(dead(ry))>.12)state.pitch=clamp(state.pitch-dead(ry)*dt*.9,-.72,.28);
+  if(Math.abs(dead(rx))>.12)state.yaw+=dead(rx)*dt*2.1;
+  if(Math.abs(dead(ry))>.12)state.pitch=clamp(state.pitch+dead(ry)*dt*.9,-.72,.28);
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
+
+  // Standard mapping: 0 A/Cross, 1 B/Circle, 2 X/Square, 3 Y/Triangle,
+  // 4 LB/L1, 5 RB/R1, 6 LT/L2, 7 RT/R2, 9 Menu/Options, 12-15 D-pad.
+  if(!state.started&&!ui.title.classList.contains('hidden')){
+    if(pressed(0))ui.start.click();
+  }else if(!ui.arrival.classList.contains('hidden')){
+    if(pressed(0))ui.continue.click();
+  }else if(!ui.complete.classList.contains('hidden')){
+    if(pressed(0))ui.playAgain.click();
+  }else if(state.cinematic){
+    if(pressed(0)||pressed(9))finishCinematic();
+  }
+
+  const menuVertical=(pad.axes[1]||0)+((pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0));
+  const menuHorizontal=(pad.axes[0]||0)+((pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0));
+  if(!ui.title.classList.contains('hidden')||!ui.arrival.classList.contains('hidden')||!ui.complete.classList.contains('hidden')){
+    if(now>menuNavUntil&&(Math.abs(menuVertical)>.55||Math.abs(menuHorizontal)>.55||pressed(12)||pressed(13)||pressed(14)||pressed(15))){
+      menuNavUntil=now+220;
+      const screen=ui.title&&!ui.title.classList.contains('hidden')?ui.title:(!ui.arrival.classList.contains('hidden')?ui.arrival:ui.complete);
+      const buttons=[...screen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
+      if(buttons.length){const active=document.activeElement;if(buttons.includes(active)){active.classList.remove('controller-focus')}else{buttons[0].focus();buttons[0].classList.add('controller-focus')}}
+    }
+  }
+
   if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;performDodge()}
-  if(pressed(1)&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;performDodge()}
+  if(pad.buttons[1]?.pressed&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;performDodge()}
   if((pad.buttons[7]?.value||0)>.18){attackHeld=true;performAttack()}else attackHeld=false;
-  if((pad.buttons[6]?.value||0)>.18){gamepadState.aim=true}else gamepadState.aim=false;
+  gamepadState.aim=(pad.buttons[6]?.value||0)>.18;
   if(pad.buttons[2]?.pressed&&now>gamepadInteractUntil){gamepadInteractUntil=now+260;interactHeld=true;performInteract()}else if(!pad.buttons[2]?.pressed)interactHeld=false;
   if(pressed(3))switchCharacter();
   if(pressed(4))useAbility(1);
   if(pressed(5))useAbility(2);
-  if(pressed(10)&&now>gamepadAttackUntil){gamepadAttackUntil=now+260;performAttack()}
-  if(pressed(9)&&!(gamepadState.previousButtons[9]===true)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
+  if(pressed(9)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
   for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
   gamepadState.leftStick={lx:dead(lx),ly:dead(ly)};
 }
@@ -523,7 +546,23 @@ function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elap
 function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
 forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17261e',.021);scene.background=new THREE.Color('#17261e');ui.prompt.classList.remove('visible');
-window.addEventListener('resize',()=>{const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.7));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+function resizeViewport(){
+ const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
+ const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
+ const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobile?1.25:1.7));
+ renderer.setSize(width,height,false);
+ camera.aspect=width/height;
+ const landscape=width>=height;
+ camera.fov=landscape?THREE.MathUtils.clamp(54-(camera.aspect-1.0)*3.5,50,54):54;
+ camera.updateProjectionMatrix();
+ document.documentElement.style.setProperty('--viewport-width',`${width}px`);
+ document.documentElement.style.setProperty('--viewport-height',`${height}px`);
+}
+resizeViewport();
+window.addEventListener('resize',resizeViewport);
+window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeViewport));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeViewport);
 function updateActionHud(){
  const now=performance.now();
  for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button)button.classList.toggle('disabled',remaining>0);if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
