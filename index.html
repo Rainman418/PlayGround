@@ -26,9 +26,18 @@
     <div class="interaction" id="interaction" hidden><span>HOLD <b>E</b></span> REBUILD BARRICADE <strong>+10 SALVAGE</strong></div>
     <div class="touch-controls" id="touchControls" hidden>
       <div class="stick-zone move-zone"><div class="stick-base"><i></i></div></div>
-      <div class="touch-buttons"><button data-touch="reload">↻</button><button data-touch="melee">✕</button><button class="fire-touch" data-touch="fire">FIRE</button><button data-touch="sprint">RUN</button></div>
+      <div class="touch-buttons">
+        <button data-touch="reload" aria-label="Reload">↻</button>
+        <button data-touch="melee" aria-label="Melee">✕</button>
+        <button class="ads-touch" data-touch="ads" aria-label="Aim down sights">ADS</button>
+        <button class="fire-touch" data-touch="fire" aria-label="Fire">FIRE</button>
+        <button data-touch="dodge" aria-label="Dodge, crouch, or slide">DODGE</button>
+        <button data-touch="jump" aria-label="Jump">JUMP</button>
+        <button data-touch="swap" aria-label="Swap weapon">SWAP</button>
+      </div>
       <div class="look-zone"></div>
     </div>
+    <div class="controller-toast" id="controllerToast" role="status" aria-live="polite" hidden></div>
     <section class="screen intro" id="intro">
       <div class="intro-copy"><div class="eyebrow"><i></i> FIELD RECORDING 04.19.68 <span>•</span> CLASSIFIED</div><h1>THE NIGHT<br><em>DOESN'T</em><br>END.</h1><p class="story">The radio went quiet at 02:17. Then the screaming started.<br>Hold the line. Make every round count.</p>
         <button class="primary" id="startBtn"><span>ENTER THE QUARANTINE</span><b>→</b></button>
@@ -37,7 +46,7 @@
       <div class="intro-meta"><div><b>LOCATION</b><span>DERELICT OUTPOST 09</span></div><div><b>THREAT LEVEL</b><span class="threat">● ● ● ● ●</span></div><div><b>OPERATION</b><span>LAST LIGHT</span></div></div>
       <div class="title-stamp">NO<br>RESCUE<br>COMING</div>
     </section>
-    <section class="screen pause-screen" id="pauseScreen" hidden><div class="pause-panel"><div class="eyebrow">FIELD PAUSED</div><h2>TAKE A<br><em>BREATHER.</em></h2><p>The dead don't get tired.</p><button class="primary" id="resumeBtn"><span>BACK TO IT</span><b>→</b></button><div class="pause-controls">WASD MOVE <span>·</span> MOUSE LOOK <span>·</span> CLICK FIRE</div></div></section>
+    <section class="screen pause-screen" id="pauseScreen" hidden><div class="pause-panel"><div class="eyebrow">FIELD PAUSED</div><h2>TAKE A<br><em>BREATHER.</em></h2><p>The dead don't get tired.</p><button class="primary" id="resumeBtn"><span>BACK TO IT</span><b>→</b></button><div class="pause-controls" id="pauseControls">WASD MOVE <span>·</span> MOUSE LOOK <span>·</span> CLICK FIRE</div></div></section>
     <section class="screen down-screen" id="downScreen" hidden><div class="pause-panel"><div class="eyebrow">SIGNAL LOST</div><h2>YOU HELD<br><em>THE LINE.</em></h2><p id="finalStats">Night 1 · 0 salvage</p><button class="primary" id="restartBtn"><span>TRY AGAIN</span><b>↻</b></button></div></section>
     <footer class="footnote" id="footnote"><span>W A S D <b>MOVE</b></span><i></i><span>MOUSE <b>LOOK</b></span><i></i><span>LMB <b>FIRE</b></span><i></i><span>R <b>RELOAD</b></span><i></i><span>SHIFT <b>SPRINT</b></span><span class="footer-right">A NIGHTMARE IN FIRST PERSON <b>—</b> v. 1.0</span></footer>
   </main>
