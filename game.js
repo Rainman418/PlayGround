@@ -437,7 +437,7 @@ const ui={
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
  chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button')
 };
-const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0,paused:false};
+const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
 const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
 let activeCharacterIndex=0;
 const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
@@ -445,16 +445,84 @@ const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 const spawnPositions=[-1.2,0,1.2];
 party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
+
+// -----------------------------------------------------------------------------
+// Two connected forest zones: daylight around the trailhead, twilight beyond.
+// The wall is intentionally invisible; a translucent ripple-only feedback appears
+// after interaction.  It sits near the start of the ancient trail's twilight end.
+// -----------------------------------------------------------------------------
+const barrierZ=-20;
+const barrierGroup=new THREE.Group();forest.add(barrierGroup);
+const barrierRipple=new THREE.Mesh(
+  new THREE.RingGeometry(.65,3.8,64),
+  new THREE.MeshBasicMaterial({color:'#69ffe0',transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})
+);
+barrierRipple.position.set(0,1.55,barrierZ);barrierRipple.rotation.x=-Math.PI/2;barrierGroup.add(barrierRipple);
+const barrierLight=new THREE.PointLight('#65d8bb',0,12,2);barrierLight.position.set(0,2,barrierZ);barrierGroup.add(barrierLight);
+
+// Daylight-zone visual treatment.  The existing twilight atmosphere remains on
+// the opposite side, and no existing characters, weapons, portal or sky world are changed.
+scene.fog=new THREE.FogExp2('#d2dfb8',.0105);scene.background=new THREE.Color('#9fc4cf');
+hemi.color.set('#fff1c8');hemi.groundColor.set('#4f6944');hemi.intensity=1.72;
+sun.color.set('#ffe4b3');sun.intensity=3.55;sun.position.set(-34,58,26);
+fill.color.set('#a8c8b4');fill.intensity=.88;
+groundMat.color.set('#405c36');
+
+// Realistic daylight edge trees, pines, bushes, grass and flowers around spawn.
+for(let i=0;i<30;i++){
+  const side=i%2?-1:1, z=24+rand()*58, x=side*(7.5+rand()*13);
+  if(Math.abs(z-54)<5&&Math.abs(x)<7)continue;
+  const pine=i%3===0;
+  const y=6+rand()*5;
+  const trunk=makeMesh(new THREE.CylinderGeometry(.22,.46,y,9),materials.bark);trunk.position.set(x,y/2,z);setShadow(trunk);
+  if(pine){for(let j=0;j<4;j++){const cone=makeMesh(new THREE.ConeGeometry(1.5-j*.18,3.2,9),j%2?mat('#31543a',.78):mat('#3f6744',.78));cone.position.set(x,3+j*1.55,z);cone.castShadow=true}}
+  else{const crown=makeMesh(new THREE.IcosahedronGeometry(2.2+rand()*1.2,2),i%2?mat('#5b7d48',.76):mat('#6f8b50',.76));crown.position.set(x,y,z);crown.scale.y=.72;setShadow(crown,false)}
+}
+for(let i=0;i<90;i++){
+  const side=i%2?-1:1,x=side*(5+rand()*18),z=10+rand()*48;
+  if(pathDistance(x,z)<4.5)continue;
+  const bush=new THREE.Group();bush.position.set(x,.12,z);forest.add(bush);
+  for(let j=0;j<5;j++){const leaf=makeMesh(new THREE.IcosahedronGeometry(.35+rand()*.28,1),j%2?mat('#557d43',.82):mat('#6b934d',.82),bush);leaf.position.set((rand()-.5)*.85,.45+rand()*.25,(rand()-.5)*.75);leaf.castShadow=true}
+}
+for(let i=0;i<120;i++){
+  const x=(rand()-.5)*38,z=12+rand()*42;
+  if(pathDistance(x,z)<3.6)continue;
+  const blade=makeMesh(new THREE.ConeGeometry(.055,.5+rand()*.55,4),mat(i%3?'#66864a':'#7e9958',.9));blade.position.set(x,.25,z);blade.rotation.z=(rand()-.5)*.28;blade.castShadow=false;
+}
+
+const daylightWildlife=[];
+function makeDeer(x,z){
+  const g=new THREE.Group();g.position.set(x,0,z);forest.add(g);
+  const fur=mat('#9a6544',.9),dark=mat('#4a3528',.9);
+  const body=makeMesh(new THREE.CapsuleGeometry(.24,.65,5,8),fur,g);body.position.y=.78;body.rotation.z=Math.PI/2;setShadow(body);
+  const neck=makeMesh(new THREE.CapsuleGeometry(.13,.45,4,7),fur,g);neck.position.set(.48,1.08,0);neck.rotation.z=.55;setShadow(neck);
+  const head=makeMesh(new THREE.SphereGeometry(.18,8,6),fur,g);head.position.set(.65,1.34,0);setShadow(head);
+  for(const sx of [-1,1])for(const sz of [-1,1]){const leg=makeMesh(new THREE.CapsuleGeometry(.055,.55,4,6),dark,g);leg.position.set(sx*.22,.32,sz*.2);setShadow(leg,false)}
+  return {type:'deer',mesh:g,base:new THREE.Vector3(x,0,z),phase:rand()*8,speed:.10+rand()*.05,range:2.8};
+}
+function makeRabbit(x,z){
+  const g=new THREE.Group();g.position.set(x,0,z);forest.add(g);const fur=mat('#a9a28f',.9),dark=mat('#716a5a',.9);
+  const body=makeMesh(new THREE.SphereGeometry(.22,8,6),fur,g);body.position.y=.28;body.scale.set(1.25,.8,1);setShadow(body);
+  const head=makeMesh(new THREE.SphereGeometry(.16,8,6),fur,g);head.position.set(.24,.43,0);setShadow(head);
+  for(const s of [-1,1]){const ear=makeMesh(new THREE.CapsuleGeometry(.055,.28,4,6),fur,g);ear.position.set(.22+s*.07,.62,0);ear.rotation.z=s*.08;setShadow(ear,false)}
+  return {type:'rabbit',mesh:g,base:new THREE.Vector3(x,0,z),phase:rand()*10,speed:.55+rand()*.25,range:1.4};
+}
+for(let i=0;i<5;i++)daylightWildlife.push(makeDeer(-11-rand()*10,20+rand()*24));
+for(let i=0;i<9;i++)daylightWildlife.push(makeRabbit(7+rand()*12,20+rand()*28));
+for(let i=0;i<12;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,4+rand()*5,18+rand()*34);forest.add(g);const bird=makeMesh(new THREE.CapsuleGeometry(.07,.22,4,6),mat('#3e4d58',.72),g);const wingL=makeMesh(new THREE.ConeGeometry(.16,.38,5),mat('#52616a',.72),g);wingL.position.x=-.18;wingL.rotation.z=Math.PI/2;const wingR=wingL.clone();wingR.position.x=.18;g.add(wingR);daylightWildlife.push({type:'bird',mesh:g,base:g.position.clone(),phase:rand()*12,speed:.45+rand()*0.35,range:3.5})}
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
 window.addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.pointerType)gamepadState.touchOverride=true;
   setInputMode('keyboard');
   if(e.code==='Escape'){
-    if(state.cinematic)finishCinematic();
+    if(state.cinematic)state.barrierCutscene?finishBarrierCutscene():finishCinematic();
     else togglePause();
   }
-  if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
+  if(e.code==='KeyE'){
+    if(state.nearBarrier&&!state.cinematic&&state.realm==='forest')startBarrierCutscene(state.soloBarrier);
+    else if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
+  }
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;setInputMode('keyboard')});
 
@@ -581,7 +649,8 @@ function switchCharacter(){
   showToast(`${name} is active`);
 }
 function performInteract(){
-  if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
+  if(state.nearBarrier&&!state.cinematic&&state.realm==='forest')startBarrierCutscene(state.soloBarrier);
+  else if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
   else showToast('Nothing to interact with here');
 }
 function useAbility(slot){
@@ -648,6 +717,11 @@ ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.a
   ui.prompt.classList.remove('visible');
   showToast(`${party[index].name} is leading — companions will follow`);
 }));
+ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(button=>button.addEventListener('click',()=>{
+  state.soloBarrier=button.dataset.barrierMode==='solo';
+  showToast(state.soloBarrier?'Solo barrier mode selected':'Party barrier mode selected');
+  ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(b=>b.classList.toggle('selected-mode',b===button));
+}));
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',finishCinematic);
 ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=Math.PI;showToast('The island is answering')});
@@ -679,7 +753,7 @@ function updateGamepad(dt){
       else if(completeVisible)ui.playAgain.click();
     }
   }else if(state.cinematic){
-    if(pressed(0)||pressed(9))finishCinematic();
+    if(pressed(0)||pressed(9))(state.barrierCutscene?finishBarrierCutscene():finishCinematic());
   }
 
   const activeScreen=state.paused?ui.pause:titleVisible?ui.title:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
@@ -752,7 +826,48 @@ function updateCinematic(dt){
  if(t>=duration)finishCinematic();
 }
 function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});forestMotes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*m.drift;m.mesh.position.x=m.baseX+Math.sin(elapsed*m.speed*.37+m.phase)*m.drift*.75;m.mesh.position.z=m.baseZ+Math.cos(elapsed*m.speed*.31+m.phase)*m.drift*.55});motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
-function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
+function startBarrierCutscene(solo=false){
+  if(state.barrierSolved||state.cinematic)return;
+  state.cinematic=true;state.barrierCutscene=true;state.soloBarrier=solo;state.cinematicTime=0;
+  ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The invisible boundary';
+  ui.missionNote.textContent=solo?'One traveler touches the wall.':'The whole party reaches together.';ui.progress.style.width='100%';
+}
+function finishBarrierCutscene(){
+  if(!state.barrierCutscene)return;
+  state.cinematic=false;state.barrierCutscene=false;state.cinematicTime=0;state.barrierSolved=true;state.zone='magical';
+  ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
+  scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');
+  hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;fill.color.set('#67aeca');fill.intensity=.92;
+  barrierLight.intensity=0;barrierRipple.material.opacity=0;
+}
+function updateBarrierCutscene(dt){
+  if(!state.barrierCutscene)return;
+  state.cinematicTime+=dt;const t=state.cinematicTime;
+  const targets=state.soloBarrier?[activeCharacter()]:party;
+  for(const c of targets){
+    c.root.position.x=damp(c.root.position.x,targets.length===1?c.root.position.x:0,8,dt);
+    c.root.position.z=damp(c.root.position.z,barrierZ+.8,8,dt);
+    c.root.rotation.y=Math.PI;c.arms[0].rotation.x=damp(c.arms[0].rotation.x,-1.35,10,dt);c.arms[1].rotation.x=damp(c.arms[1].rotation.x,-1.35,10,dt);
+  }
+  barrierRipple.material.opacity=t<1?0:clamp(Math.sin(clamp((t-1)/1.1,0,1)*Math.PI)*.9,0,.9);
+  barrierRipple.scale.setScalar(1+Math.sin(t*7)*.12+(t>1?(t-1)*.48:0));barrierLight.intensity=t>1?12:0;
+  ui.cinematicFill.style.width=`${clamp(t/7*100,0,100)}%`;document.querySelector('#scene-number').textContent=t<2?'01 — 04':t<4?'02 — 04':t<6?'03 — 04':'04 — 04';
+  ui.caption.textContent=t<1.8?'The air gathers beneath one outstretched hand…':t<3.2?'A violet-blue ripple answers the touch.':t<5.2?'The border opens. The forest twists around the travelers.':'Glowing trees lean close. Which way is home?';
+  if(t<1.4){const target=targets[0].root.position;camera.position.lerp(new THREE.Vector3(target.x+5.2,3.8,barrierZ+5.8),1-Math.exp(-dt*2));camera.lookAt(target.x,1.4,barrierZ)}
+  else if(t<3){camera.position.lerp(new THREE.Vector3(0,3.2,barrierZ+6.8),1-Math.exp(-dt*3));camera.lookAt(0,1.4,barrierZ)}
+  else if(t<4.2){for(const c of targets)c.root.visible=false;const teleX=targets.length===1?activeCharacter().root.position.x:0;party.forEach((c,i)=>{if(!state.soloBarrier)c.root.position.set([-1.15,0,1.15][i],0,barrierZ-4.8);else if(c===activeCharacter())c.root.position.set(teleX,0,barrierZ-4.8)});barrierRipple.visible=false;const center=state.soloBarrier?activeCharacter().root.position:new THREE.Vector3(0,0,barrierZ-4.8);camera.position.lerp(new THREE.Vector3(center.x+6.5,4.2,center.z+7),1-Math.exp(-dt*3));camera.lookAt(center)}
+  else if(t<6){for(const c of targets)c.root.visible=true;const center=targets.length===1?targets[0].root.position:new THREE.Vector3(0,0,barrierZ-4.8);for(const c of targets){c.root.rotation.y=t<5.15?-.8:.95;c.rig.rotation.z=Math.sin(t*2)*.12}camera.position.lerp(new THREE.Vector3(center.x+Math.sin((t-4.2)*1.7)*5.8,4.2,center.z+7),1-Math.exp(-dt*1.8));camera.lookAt(center.x,1.25,center.z)}
+  else if(t>=7)finishBarrierCutscene();
+}
+function updateBarrierPrompt(){
+  if(state.realm!=='forest'||state.cinematic||state.barrierSolved)return;
+  const pos=activeCharacter().root.position;
+  state.nearBarrier=Math.abs(pos.z-barrierZ)<3.6&&Math.abs(pos.x)<7;
+  state.nearPortal=false;
+  if(state.nearBarrier){ui.prompt.classList.add('visible');ui.progress.style.width=`${clamp(1-Math.abs(pos.z-barrierZ)/3.6,.04,1)*100}%`}
+  else ui.prompt.classList.remove('visible');
+}
+function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic||state.nearBarrier)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
 forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,12);fill.color.set('#67aeca');fill.intensity=.92;ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);ui.prompt.classList.remove('visible');
 function resizeViewport(){
@@ -775,7 +890,7 @@ if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeV
 function updateActionHud(){
  const now=performance.now();
  for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button)button.classList.toggle('disabled',remaining>0);if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
- const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',state.nearPortal&&!state.cinematic&&state.realm==='forest');
+ const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',(state.nearPortal||state.nearBarrier)&&!state.cinematic&&state.realm==='forest');
 }
 function animate(){
  requestAnimationFrame(animate);
@@ -784,7 +899,10 @@ function animate(){
  if(!state.paused){
   updateCamera(dt);
   updateCinematic(dt);
+  updateBarrierCutscene(dt);
   updatePortalAndWorld(dt,elapsed);
+  daylightWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;if(w.type==='deer'||w.type==='rabbit'){w.mesh.position.x=damp(w.mesh.position.x,w.base.x+Math.sin(wave)*w.range,2,dt);w.mesh.position.z=damp(w.mesh.position.z,w.base.z+Math.cos(wave*.7)*w.range*.45,2,dt);w.mesh.rotation.y=Math.atan2(Math.cos(wave)*w.range,-Math.sin(wave*.7)*w.range*.45)}else{w.mesh.position.x=w.base.x+Math.sin(wave)*w.range;w.mesh.position.y=w.base.y+Math.sin(wave*1.7)*.45;w.mesh.position.z=w.base.z+Math.cos(wave*.8)*w.range*.7;w.mesh.rotation.y=-wave;if(w.mesh.children[1])w.mesh.children[1].rotation.z=Math.PI/2+Math.sin(elapsed*8+i)*.55;if(w.mesh.children[2])w.mesh.children[2].rotation.z=Math.PI/2-Math.sin(elapsed*8+i)*.55}});
+  updateBarrierPrompt();
   updatePortalPrompt();
   updateTags();
   updateActionHud();
