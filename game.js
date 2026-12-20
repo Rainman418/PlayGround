@@ -1,0 +1,264 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+
+const canvas = document.querySelector('#world');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 260);
+const clock = new THREE.Clock();
+const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const damp=(a,b,k,dt)=>THREE.MathUtils.damp(a,b,k,dt);
+const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}};
+const rand=random(72191);
+const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+const materials={
+  bark:mat('#392b24'), barkLight:mat('#554034'), leaf:mat('#203b2e'), leaf2:mat('#2a4934'), leaf3:mat('#3c5940'), moss:mat('#4b6647'), stone:mat('#485148'), stone2:mat('#5f695b'), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
+};
+const forest = new THREE.Group(), skyWorld = new THREE.Group();
+scene.add(forest,skyWorld);
+const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;scene.add(sun);
+const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
+const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
+const groundMat=mat('#334338');
+const forestGround=new THREE.Mesh(new THREE.PlaneGeometry(200,200),groundMat);forestGround.rotation.x=-Math.PI/2;forestGround.position.y=-.12;forestGround.receiveShadow=true;forest.add(forestGround);
+const makeMesh=(geo,material,parent=forest)=>{const m=new THREE.Mesh(geo,material);parent.add(m);return m};
+const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;return o};
+
+// A soft-edged moss path winds through the first forest clearing.
+const pathPoints=[V(0,-.045,24),V(-1,-.04,12),V(1,-.04,3),V(0,-.04,-6),V(0,-.04,-16),V(0,-.04,-29)];
+const pathCurve=new THREE.CatmullRomCurve3(pathPoints);
+const pathGeo=new THREE.TubeGeometry(pathCurve,90,2.7,8,false);
+const path=makeMesh(pathGeo,mat('#65634b',1));path.position.y=.02;path.scale.y=.035;path.receiveShadow=true;
+const pathEdgeMat=mat('#506045');
+for(const side of [-1,1]){
+  const points=[];for(let i=0;i<75;i++){const p=pathCurve.getPoint(i/74);const tangent=pathCurve.getTangent(i/74);const n=V(-tangent.z,0,tangent.x).normalize();points.push(p.addScaledVector(n,side*(2.85+Math.sin(i*.7)*.18)))}
+  const g=new THREE.BufferGeometry().setFromPoints(points);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:'#53634b',transparent:true,opacity:.65}));forest.add(l);
+}
+// Moss rocks and fallen timber establish a dense, readable forest edge.
+for(let i=0;i<68;i++){
+  const x=(rand()-.5)*68,z=(rand()-.5)*80;
+  if(Math.abs(x)<4.4 && z>-28 && z<26) continue;
+  const r=.18+rand()*.85;const rock=makeMesh(new THREE.DodecahedronGeometry(r,1),i%3?materials.stone:materials.moss);
+  rock.position.set(x,r*.38,z);rock.scale.set(1+rand(),.5+rand()*.35,.7+rand()*.5);rock.rotation.set(rand(),rand()*Math.PI,rand());rock.castShadow=true;rock.receiveShadow=true;
+}
+for(let i=0;i<20;i++){
+  const x=(rand()-.5)*66,z=(rand()-.5)*72;
+  const log=makeMesh(new THREE.CylinderGeometry(.13,.21,2.2+rand()*2.2,8),materials.barkLight);
+  log.position.set(x,.26,z);log.rotation.set(0,rand()*Math.PI,Math.PI/2+(rand()-.5)*.25);setShadow(log);
+}
+// Tall trunks and layered crowns form a canopy tunnel while preserving the portal sightline.
+const trunkGeo=new THREE.CylinderGeometry(.2,.48,1,8);
+const crownGeo=new THREE.IcosahedronGeometry(1,1);
+for(let i=0;i<106;i++){
+  const angle=rand()*Math.PI*2, radius=7+rand()*26;
+  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  const h=10+rand()*12, trunk=makeMesh(trunkGeo,i%4===0?materials.barkLight:materials.bark);
+  trunk.position.set(x,h/2-0.1,z);trunk.scale.set(.65+rand()*.8,h, .65+rand()*.8);trunk.rotation.z=(rand()-.5)*.09;setShadow(trunk);
+  const crownMat=[materials.leaf,materials.leaf2,materials.leaf3][Math.floor(rand()*3)];
+  for(let j=0;j<2+Math.floor(rand()*2);j++){
+    const crown=makeMesh(crownGeo,crownMat);const s=2.2+rand()*2.7;
+    crown.position.set(x+(rand()-.5)*3,h*.69+j*1.35+(rand()-.5),z+(rand()-.5)*3);crown.scale.set(s*1.25,s*.73,s);crown.rotation.y=rand()*Math.PI*2;setShadow(crown,false);
+  }
+  if(i<30){const root=makeMesh(new THREE.CylinderGeometry(.06,.3,1.5,6),materials.bark);root.position.set(x+(rand()-.5)*1.5,.18,z+(rand()-.5)*1.5);root.rotation.z=(rand()-.5)*1.2;root.rotation.x=(rand()-.5)*1.2;setShadow(root)}
+}
+// Fern clusters, tiny lantern flowers and drifting spores.
+for(let i=0;i<120;i++){
+ const x=(rand()-.5)*54,z=(rand()-.5)*68;if(Math.abs(x)<3&&z>-24&&z<23)continue;
+ const group=new THREE.Group();group.position.set(x,0,z);forest.add(group);
+ const count=4+Math.floor(rand()*4);
+ for(let j=0;j<count;j++){const leaf=makeMesh(new THREE.ConeGeometry(.15+rand()*.12,.9+rand()*.6,5),j%3===0?materials.moss:materials.leaf2,group);leaf.position.set((rand()-.5)*.5,.3+rand()*.2,(rand()-.5)*.5);leaf.rotation.z=(rand()-.5)*1.4;leaf.rotation.x=(rand()-.5)*1.4;leaf.castShadow=true;}
+}
+for(let i=0;i<18;i++){
+ const x=(rand()-.5)*25,z=(rand()-.5)*56;if(Math.abs(x)<4&&z>-23&&z<21)continue;
+ const mushroom=makeMesh(new THREE.SphereGeometry(.18,8,6),mat('#eebf83',.5,0,{emissive:'#ae5638',emissiveIntensity:.7}));mushroom.position.set(x,.25,z);mushroom.scale.y=.5;
+ const stem=makeMesh(new THREE.CylinderGeometry(.035,.05,.22,6),mat('#c5b88e'));stem.position.set(x,.11,z);
+}
+// Warm sunshafts as translucent tapered volumes, angled down through the canopy.
+for(let i=0;i<11;i++){
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.1,4.7,22,12,1,true),new THREE.MeshBasicMaterial({color:i%2?'#c5edb2':'#f1dca3',transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide}));
+ beam.position.set(-22+i*4.4,11,-16+(i%3)*13);beam.rotation.z=(rand()-.5)*.38;beam.rotation.x=(rand()-.5)*.24;forest.add(beam);
+}
+
+// Three handmade companions. Each character has a simple swinging rig for a lively silhouette.
+function makeCharacter(name,coat,hair,accent){
+ const root=new THREE.Group(), rig=new THREE.Group();root.add(rig);
+ const coatMat=mat(coat,.85), skin=mat('#d6a77e'), hairMat=mat(hair), boot=mat('#302b26'), scarf=mat(accent,.72);
+ const torso=makeMesh(new THREE.CapsuleGeometry(.34,.62,4,8),coatMat,rig);torso.position.y=1.13;torso.castShadow=true;
+ const head=new THREE.Group();head.position.y=1.92;rig.add(head);
+ const face=makeMesh(new THREE.SphereGeometry(.255,12,10),skin,head);face.scale.set(.85,1.04,.83);face.position.z=-.025;
+ const hairCap=makeMesh(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI*.56),hairMat,head);hairCap.position.y=.065;hairCap.scale.set(1,1,.95);
+ const eyeMat=new THREE.MeshBasicMaterial({color:'#211e18'});
+ for(const x of [-.085,.085]){const eye=makeMesh(new THREE.SphereGeometry(.022,6,6),eyeMat,head);eye.position.set(x,.015,-.235)}
+ const neck=makeMesh(new THREE.CylinderGeometry(.105,.12,.17,8),skin,rig);neck.position.y=1.69;
+ const scarfMesh=makeMesh(new THREE.CapsuleGeometry(.35,.07,3,7),scarf,rig);scarfMesh.position.set(0,1.51,-.015);scarfMesh.rotation.z=.12;
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const arm=new THREE.Group();arm.position.set(side*.39,1.36,0);rig.add(arm);const upper=makeMesh(new THREE.CapsuleGeometry(.11,.42,3,6),coatMat,arm);upper.position.y=-.2;upper.rotation.z=side*-.13;const hand=makeMesh(new THREE.SphereGeometry(.105,8,6),skin,arm);hand.position.set(side*-.015,-.48,-.01);arms.push(arm);
+  const leg=new THREE.Group();leg.position.set(side*.17,.76,0);rig.add(leg);const pants=makeMesh(new THREE.CapsuleGeometry(.14,.44,3,6),side<0?mat('#323a32'):mat('#3d4138'),leg);pants.position.y=-.27;const shoe=makeMesh(new THREE.BoxGeometry(.2,.13,.35),boot,leg);shoe.position.set(0,-.51,-.08);legs.push(leg);
+ }
+ const pack=makeMesh(new THREE.BoxGeometry(.43,.5,.21),mat('#6a543b'),rig);pack.position.set(0,1.23,.29);
+ const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
+ return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat};
+}
+const jackson=makeCharacter('JACKSON','#617b5b','#392c25','#c9935e');
+const james=makeCharacter('JAMES','#344f68','#3c3028','#a6c5a2');
+const sarah=makeCharacter('SARAH','#8c6256','#5b382c','#d2ba77');
+const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
+
+// The forest's hidden threshold: a living, animated window in the trees.
+const portalRig=new THREE.Group();portalRig.position.set(0,3.0,-29);forest.add(portalRig);
+const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#34efbd')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*5.0-r*15.0-uTime*2.7)+sin(a*3.0+r*19.0+uTime*1.6); float core=1.0-smoothstep(.72,1.0,r); float rim=smoothstep(.75,.99,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*13.0+r*35.0-uTime*4.0); vec3 c=mix(vec3(.035,.12,.17),uColor,.38+.24*swirl+.18*noise); c=mix(c,vec3(.55,1.0,.83),rim*.8); float alpha=core*(.7+.22*noise)+rim*.65; gl_FragColor=vec4(c,alpha);}`});
+const portalFace=makeMesh(new THREE.CircleGeometry(1.7,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.04;
+const portalRing=makeMesh(new THREE.TorusGeometry(1.78,.105,12,72),mat('#67f1c7',.18,.2,{emissive:'#27d5a5',emissiveIntensity:2.1}),portalRig);portalRing.scale.y=1.55;
+const portalOuter=makeMesh(new THREE.TorusGeometry(1.97,.035,8,72),mat('#b4ffdb',.22,.1,{emissive:'#5edfae',emissiveIntensity:1.6}),portalRig);portalOuter.scale.y=1.55;
+for(let i=0;i<8;i++){const rune=makeMesh(new THREE.OctahedronGeometry(.11+rand()*.1,0),i%2?materials.crystal:materials.lilac,portalRig);const a=i/8*Math.PI*2;rune.position.set(Math.cos(a)*2.25,Math.sin(a)*3.25,.04);rune.rotation.z=a;}
+for(let i=0;i<4;i++){const root=makeMesh(new THREE.CylinderGeometry(.13,.25,3+rand()*1.8,7),materials.stone,portalRig);root.position.set((i<2?-1:1)*(1.8+rand()*.35),-1.6+(rand()-.5),-.18);root.rotation.z=(rand()-.5)*.24;setShadow(root);}
+const portalLight=new THREE.PointLight('#4affc7',9,20,1.6);portalLight.position.set(0,0,2);portalRig.add(portalLight);
+
+// Sky realm: a broad green crown atop a vast floating island, with a sheer stone underside.
+function makeIsland(parent,x,z,r,scale=1){
+ const group=new THREE.Group();group.position.set(x,0,z);parent.add(group);
+ const verts=[],colors=[],indices=[],rings=12,segments=72;
+ const palette=[new THREE.Color('#415b44'),new THREE.Color('#50664b'),new THREE.Color('#66704d')];
+ for(let j=0;j<=rings;j++){
+  const t=j/rings,rad=r*t;
+  for(let i=0;i<segments;i++){
+   const a=i/segments*Math.PI*2;const wobble=1+.035*Math.sin(a*5+x*.03)+.022*Math.cos(a*11+z*.04);
+   const rr=rad*wobble;const edge=Math.pow(t,3.4);const y=.15+Math.sin(a*3+x)*.13*t+Math.cos(a*5+z)*.12*t-edge*1.9;
+   verts.push(Math.cos(a)*rr*scale,y,Math.sin(a)*rr*scale);
+   const mix=Math.min(.75,t*.5+Math.max(0,y)*.12);const c=palette[0].clone().lerp(palette[1],mix);if(t>.87)c.lerp(palette[2],(t-.87)/.13);colors.push(c.r,c.g,c.b);
+  }
+ }
+ for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*segments+i,b=j*segments+(i+1)%segments,c=(j+1)*segments+i,d=(j+1)*segments+(i+1)%segments;indices.push(a,c,b,b,c,d)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const top=makeMesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}),group);top.receiveShadow=true;top.castShadow=true;
+ const underside=makeMesh(new THREE.SphereGeometry(r*.78,32,20),mat('#3a4541',1),group);underside.position.y=-4.5;underside.scale.set(scale,5.5,scale);underside.castShadow=true;underside.receiveShadow=true;
+ return group;
+}
+const mainIsland=makeIsland(skyWorld,0,0,28);
+// Broken terraces and smaller floating fragments under the main landmass.
+for(let i=0;i<26;i++){
+ const a=rand()*Math.PI*2,r=25+rand()*6,s=.45+rand()*1.9;
+ const rock=makeMesh(new THREE.DodecahedronGeometry(s,1),i%4?materials.stone:materials.stone2,mainIsland);
+ rock.position.set(Math.cos(a)*r,-1.4-rand()*3,Math.sin(a)*r);rock.scale.set(1.4,.8+rand()*1.6,1.2);rock.rotation.set(rand(),rand()*4,rand());rock.castShadow=true;
+}
+// Mounded grass, paving fragments and old standing stones.
+for(let i=0;i<44;i++){
+ const a=rand()*Math.PI*2,r=5+rand()*20,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const rock=makeMesh(new THREE.DodecahedronGeometry(.22+rand()*.75,0),i%4?materials.moss:materials.stone2,mainIsland);
+ rock.position.set(x,.12+Math.max(0,1-r/28)*.18,z);rock.scale.set(1.4,.6+rand()*.5,1);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;
+}
+// Ruined arch, plinths, glyph stones and old crystal growths.
+const ruinMat=mat('#747762',.91);const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
+function pillar(parent,x,z,h=4,w=.65){const body=makeMesh(new THREE.BoxGeometry(w,h,w),ruinMat,parent);body.position.set(x,h/2+.18,z);body.rotation.y=(rand()-.5)*.16;body.castShadow=true;body.receiveShadow=true;const cap=makeMesh(new THREE.BoxGeometry(w*1.3,.28,w*1.3),materials.stone2,parent);cap.position.set(x,h+.3,z);cap.rotation.y=body.rotation.y;return body}
+for(const [x,z,h] of [[-8,-7,7],[-5,-8,5],[8,-8,6],[11,-4,4],[-12,3,5],[13,7,5],[4,12,3],[-3,14,4]])pillar(mainIsland,x,z,h,.72);
+// Crystal blades clustered in the sanctuary.
+for(let i=0;i<48;i++){
+ const a=rand()*Math.PI*2,r=4+rand()*19,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(Math.abs(x)<4&&z<5&&z>-11)continue;
+ const h=.55+rand()*2.9,cr=makeMesh(new THREE.ConeGeometry(.82,2,5,1),crystalMaterials[Math.floor(rand()*3)],mainIsland);
+ cr.scale.set(.32+rand()*.36,h,.32+rand()*.36);cr.position.set(x,.42+h*.74,z);cr.rotation.y=rand()*Math.PI;cr.rotation.x=(rand()-.5)*.16;cr.castShadow=true;
+}
+// Stone bridges lead toward two smaller sky-isles; missing slabs make the crossing feel ancient.
+const eastIsle=makeIsland(skyWorld,52,-7,13,.83),westIsle=makeIsland(skyWorld,-52,5,12,.9),farIsle=makeIsland(skyWorld,4,-68,17,.92);
+function bridge(x1,z1,x2,z2,count=15){
+ const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx);
+ for(let i=0;i<count;i++){
+  if(i===6||i===count-4)continue;const t=(i+.5)/count;
+  const slab=makeMesh(new THREE.BoxGeometry(len/count*.84,.42,2.7),i%4===0?materials.stone2:materials.stone,skyWorld);
+  slab.position.set(x1+dx*t,.06+Math.sin(t*Math.PI)*.08,z1+dz*t);slab.rotation.y=angle;slab.castShadow=true;slab.receiveShadow=true;
+ }
+}
+bridge(23,0,42,-5,17);bridge(-23,1,-42,4,17);bridge(2,-24,3,-50,17);
+for(let i=0;i<8;i++){pillar(eastIsle,(rand()-.5)*15,(rand()-.5)*15,2+rand()*4,.6);}
+for(let i=0;i<7;i++){const c=makeMesh(new THREE.ConeGeometry(.65,3+rand()*3,5),crystalMaterials[i%3],westIsle);c.position.set((rand()-.5)*14,2,(rand()-.5)*14);c.rotation.z=(rand()-.5)*.2;c.castShadow=true;}
+// A far-off monumental ring hints at more of the world beyond this chapter.
+const farArch=makeMesh(new THREE.TorusGeometry(7,.45,10,40),mat('#81958b',.72,.1,{emissive:'#315a56',emissiveIntensity:.35}),farIsle);farArch.position.set(0,8,2);farArch.scale.y=1.5;farArch.rotation.x=.06;farArch.castShadow=true;
+// Waterfalls are luminous translucent curtains that vanish into layers of cloud.
+const waterShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:{value:0}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; varying vec2 vUv; void main(){float bands=.5+.5*sin(vUv.y*44.0-uTime*3.6+sin(vUv.x*11.0)*2.0);float edge=smoothstep(0.0,.12,vUv.x)*(1.0-smoothstep(.88,1.0,vUv.x));float alpha=edge*(.13+.16*bands)*(1.0-smoothstep(.74,1.0,vUv.y));vec3 c=mix(vec3(.29,.64,.65),vec3(.76,.91,.85),bands*.65);gl_FragColor=vec4(c,alpha);}`});
+for(let i=0;i<10;i++){
+ const a=i/10*Math.PI*2,x=Math.cos(a)*25.3,z=Math.sin(a)*25.3;
+ const sheet=makeMesh(new THREE.PlaneGeometry(7+rand()*5,27+rand()*7),waterShader,mainIsland);sheet.position.set(x,-13,z);sheet.rotation.y=a+Math.PI/2;sheet.rotation.x=.04;
+}
+const cloudMat=new THREE.MeshStandardMaterial({color:'#d9e7dc',roughness:1,transparent:true,opacity:.27,depthWrite:false});
+for(let i=0;i<37;i++){
+ const cloud=new THREE.Group();skyWorld.add(cloud);const x=(rand()-.5)*150,z=(rand()-.5)*120;
+ for(let j=0;j<4;j++){const puff=makeMesh(new THREE.SphereGeometry(1,10,8),cloudMat,cloud);puff.position.set((rand()-.5)*8,rand()*1.8,(rand()-.5)*5);puff.scale.set(3+rand()*4,1.1+rand()*1.6,2+rand()*3)}cloud.position.set(x,-24+rand()*4,z);
+}
+// A few loose, glowing motes drift above the ruins.
+const motes=[];for(let i=0;i<90;i++){
+ const mote=makeMesh(new THREE.SphereGeometry(.035+rand()*.045,6,5),new THREE.MeshBasicMaterial({color:i%3===0?'#d4b7ff':'#8cffe0',transparent:true,opacity:.72}),skyWorld);
+ mote.position.set((rand()-.5)*46,1+rand()*11,(rand()-.5)*46);motes.push({mesh:mote,phase:rand()*8,speed:.3+rand()*.6,baseY:mote.position.y});
+}
+
+// -----------------------------------------------------------------------------
+// Gameplay state, party movement, camera, portal sequence, and responsive UI.
+// -----------------------------------------------------------------------------
+const ui={
+ title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),prompt:document.querySelector('#prompt'),
+ cinematic:document.querySelector('#cinematic-ui'),skip:document.querySelector('#skip-button'),cinematicFill:document.querySelector('#cinematic-fill'),caption:document.querySelector('#caption'),
+ arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
+ chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle')
+};
+const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0};
+const player=new THREE.Object3D();player.position.set(0,0,20);scene.add(player);
+party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI});
+const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
+window.addEventListener('keyup',e=>{keys[e.code]=false});
+let dragging=false,lastX=0,lastY=0;
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic)return;state.yaw-=e.clientX-lastX*.004;state.pitch=clamp(state.pitch-(e.clientY-lastY)*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener('pointerup',()=>{dragging=false});
+for(const button of document.querySelectorAll('[data-move]')){const d=button.dataset.move;const on=e=>{e.preventDefault();mobileMove[d]=true;button.setPointerCapture?.(e.pointerId)};const off=e=>{e.preventDefault();mobileMove[d]=false};button.addEventListener('pointerdown',on);button.addEventListener('pointerup',off);button.addEventListener('pointercancel',off)}
+const mobileRun=document.querySelector('#mobile-run');mobileRun.addEventListener('pointerdown',e=>{e.preventDefault();mobileMove.run=true});mobileRun.addEventListener('pointerup',()=>{mobileMove.run=false});mobileRun.addEventListener('pointercancel',()=>{mobileMove.run=false});
+function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
+ui.start.addEventListener('click',()=>{state.started=true;ui.title.classList.add('hidden');ui.prompt.classList.remove('visible');showToast('Follow the moss trail north')});
+ui.skip.addEventListener('click',finishCinematic);
+ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=Math.PI;showToast('The island is answering')});
+ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
+ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
+
+function updateMovement(dt){
+ if(!state.started||state.cinematic)return;
+ const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0);const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0);
+ if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
+ const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run)?9.2:5.2;
+ const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
+ const length=Math.hypot(dx,dz)||1;player.position.x+=dx/length*speed*dt;player.position.z+=dz/length*speed*dt;
+ if(state.realm==='forest'){player.position.x=clamp(player.position.x,-28,28);player.position.z=clamp(player.position.z,-31,30)}else{const d=Math.hypot(player.position.x,player.position.z);if(d>27){player.position.x*=27/d;player.position.z*=27/d}}
+ const moveAngle=Math.atan2(dx,dz);
+ party.forEach((c,i)=>{let tx=player.position.x,tz=player.position.z;if(i===1){tx-=sin*1.55;tz-=cos*1.55}if(i===2){tx+=sin*1.55;tz+=cos*1.55}c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt);c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+}
+const desiredCamera=new THREE.Vector3(),cameraLook=new THREE.Vector3();
+function updateCamera(dt){if(state.cinematic)return;desiredCamera.set(player.position.x+Math.sin(state.yaw)*6.3,player.position.y+3.2,player.position.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(player.position.x-Math.sin(state.yaw)*1.2,player.position.y+1.25+state.pitch*2,player.position.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
+function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';try{localStorage.setItem('thePortalState','sky')}catch(_){}}
+function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
+const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
+function enterSkyRealm(){
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=Math.PI;
+ party.forEach((c,i)=>{c.root.position.set((i-1)*1.35,0,18+i*.3)});
+ ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
+}
+function updateCinematic(dt){
+ if(!state.cinematic)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
+ const ci=t<7?0:t<14?1:t<21?2:3;ui.caption.textContent=cinematicCaptions[ci];document.querySelector('#scene-number').textContent=`${String(ci+1).padStart(2,'0')} — 04`;
+ portalShader.uniforms.uTime.value=t;portalRig.scale.setScalar(1+Math.sin(t*4)*.055);portalLight.intensity=9+Math.sin(t*5)*3;
+ if(t<9){camera.position.lerp(new THREE.Vector3(5.8,4.1,-20),1-Math.exp(-dt*2.2));camera.lookAt(portalRig.position.clone().add(V(0,0,.2)))}else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(Math.sin(orbit)*7.2,4.4,-29+Math.cos(orbit)*2.4),1-Math.exp(-dt*1.7));camera.lookAt(0,2.8,-29)}else if(t<24){camera.position.lerp(new THREE.Vector3(0,3.6,-24-(t-17)*.45),1-Math.exp(-dt*2.6));camera.lookAt(0,3.1,-29)}else{camera.position.lerp(new THREE.Vector3(0,4.2,-20+(t-24)*1.5),1-Math.exp(-dt*2));camera.lookAt(0,3,-29)}
+ if(t>=duration)finishCinematic();
+}
+function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
+function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const dx=player.position.x-portalRig.position.x,dz=player.position.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
+function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
+forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17261e',.021);scene.background=new THREE.Color('#17261e');ui.prompt.classList.remove('visible');
+window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;updateMovement(dt);updateCamera(dt);updateCinematic(dt);updatePortalAndWorld(dt,elapsed);updatePortalPrompt();updateTags();if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');renderer.render(scene,camera)}
+camera.position.set(5.8,4.1,26);camera.lookAt(0,1.2,18);animate();

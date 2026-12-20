@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#071612" />
+  <title>The Portal — A Three-Friends Adventure</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="game" aria-label="The Portal game">
+    <canvas id="world"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✳</span> <span>THE PORTAL</span></div>
+      <div class="chapter"><span class="chapter-dot"></span><span id="chapter-name">THE WHISPERING WOODS</span></div>
+      <button id="sound-toggle" class="icon-button" aria-label="Toggle sound">♫ <span>SOUND</span></button>
+    </header>
+    <section id="mission" class="mission">
+      <div class="mission-kicker">CURRENT OBJECTIVE</div>
+      <div class="mission-title" id="mission-title">Find the strange light</div>
+      <div class="mission-note" id="mission-note">The trail grows quiet ahead…</div>
+      <div class="mission-progress"><i id="progress-fill"></i></div>
+    </section>
+    <div class="location"><span class="location-icon">⌖</span><span id="location-name">MOSSGLEN FOREST</span><span class="location-sep">/</span><span id="location-sub">NORTH TRAIL</span></div>
+    <div id="prompt" class="prompt"><span class="keycap">E</span><span>Investigate the portal</span></div>
+    <div class="controls-hint"><span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN</div>
+    <div id="toast" class="toast"></div>
+    <section id="title-screen" class="screen title-screen">
+      <div class="title-copy">
+        <div class="eyebrow"><i></i> AN ORIGINAL ADVENTURE</div>
+        <h1>THE<br><em>PORTAL</em></h1>
+        <p>Some paths lead somewhere<br>they were never meant to.</p>
+        <button id="start-button" class="primary-button">BEGIN YOUR JOURNEY <span>↗</span></button>
+        <div class="title-foot">A STORY OF THREE FRIENDS &amp; THE UNKNOWN</div>
+      </div>
+      <div class="title-scroll">SCROLL TO EXPLORE <span>↓</span></div>
+    </section>
+    <section id="cinematic-ui" class="cinematic-ui hidden">
+      <div class="cinematic-top"><span>THE WHISPERING WOODS</span><span id="scene-number">01 — 04</span></div>
+      <div class="cinematic-caption"><span class="caption-line"></span><span id="caption">A light where no light should be…</span></div>
+      <button id="skip-button" class="skip-button">SKIP <span>⏭</span></button>
+      <div class="cinematic-progress"><i id="cinematic-fill"></i></div>
+    </section>
+    <section id="arrival-card" class="arrival-card hidden">
+      <span class="arrival-eyebrow">A PLACE BETWEEN WORLDS</span>
+      <h2>THE SHATTERED<br><em>SKY</em></h2>
+      <p>Keep moving. The ruins are waking.</p>
+      <button id="continue-button" class="primary-button">CONTINUE <span>↗</span></button>
+    </section>
+    <section id="complete-card" class="complete-card hidden">
+      <div class="complete-glyph">✧</div><div class="complete-label">CHAPTER ONE COMPLETE</div><h2>THE WORLD<br>BEYOND</h2><p>Jackson, James, and Sarah made it through.<br>But the island has only just begun to stir.</p><button id="play-again" class="text-button">START A NEW JOURNEY ↻</button>
+    </section>
+    <div id="mobile-controls" class="mobile-controls">
+      <div class="move-pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div>
+      <button id="mobile-run" class="run-button">RUN</button>
+    </div>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
