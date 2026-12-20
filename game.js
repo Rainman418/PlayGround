@@ -864,10 +864,13 @@ function finishBarrierCutscene(){
   state.cinematic=false;state.barrierCutscene=false;state.cinematicTime=0;state.barrierSolved=true;state.zone='magical';
   state.nearBarrier=false;state.yaw=0;
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
-  scene.fog=new THREE.FogExp2('#0a1830',.022);scene.background=new THREE.Color('#071629');
-  hemi.color.set('#bca8d8');hemi.groundColor.set('#211a3b');hemi.intensity=1.28;
-  sun.color.set('#81bfd0');sun.intensity=2.35;sun.position.set(-28,46,20);
-  fill.color.set('#8bbddd');fill.intensity=1.12;groundMat.color.set('#1d3429');
+  // Magical Forest visual restyle: deep moonlit blue shadows, cyan bioluminescence,
+  // and violet atmosphere.  No terrain, collision, trigger, camera, or character values change.
+  scene.fog=new THREE.FogExp2('#08152e',.024);scene.background=new THREE.Color('#050d20');
+  hemi.color.set('#9bafff');hemi.groundColor.set('#17122f');hemi.intensity=.92;
+  sun.color.set('#88bde8');sun.intensity=2.75;sun.position.set(-34,54,-18);
+  fill.color.set('#64d8d2');fill.intensity=1.32;groundMat.color.set('#10291f');
+  ambientGlow.color.set('#58d5ca');ambientGlow.intensity=3.8;ambientGlow.position.set(2,3,-38);
   barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=false;
   const target=activeCharacter().root.position;
   camera.position.set(target.x+6.3,4.0,target.z+6.3);camera.lookAt(target.x,1.25,target.z);
