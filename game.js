@@ -432,7 +432,7 @@ const motes=[];for(let i=0;i<90;i++){
 // Gameplay state, party movement, camera, portal sequence, and responsive UI.
 // -----------------------------------------------------------------------------
 const ui={
- title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),prompt:document.querySelector('#prompt'),
+ title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),characterSelect:document.querySelector('#character-select'),prompt:document.querySelector('#prompt'),
  cinematic:document.querySelector('#cinematic-ui'),skip:document.querySelector('#skip-button'),cinematicFill:document.querySelector('#cinematic-fill'),caption:document.querySelector('#caption'),
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
  chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button')
@@ -637,7 +637,17 @@ for(const button of document.querySelectorAll('[data-touch]')){
 }
 
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
-ui.start.addEventListener('click',()=>{state.started=true;ui.title.classList.add('hidden');ui.prompt.classList.remove('visible');showToast('Follow the moss trail north')});
+ui.start.addEventListener('click',()=>{ui.title.classList.add('hidden');ui.characterSelect.classList.remove('hidden');showToast('Choose who leads the journey')});
+ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.addEventListener('click',()=>{
+  const index=Number(button.dataset.character);
+  activeCharacterIndex=index;
+  party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===index);c.root.rotation.y=state.yaw});
+  syncActiveCharacterPosition();
+  ui.characterSelect.classList.add('hidden');
+  state.started=true;
+  ui.prompt.classList.remove('visible');
+  showToast(`${party[index].name} is leading — companions will follow`);
+}));
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',finishCinematic);
 ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=Math.PI;showToast('The island is answering')});
@@ -720,7 +730,7 @@ function updateMovement(dt){
  if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,30)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
  syncActiveCharacterPosition();
  const moveAngle=Math.atan2(dx,dz);
- party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{const companionIndex=(i-activeCharacterIndex+party.length)%party.length;const sideOffset=companionIndex===1?1.2:-1.2;const tx=active.root.position.x-Math.cos(moveAngle)*sideOffset,tz=active.root.position.z+Math.sin(moveAngle)*sideOffset;c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+ party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{const companions=party.map((p,pIndex)=>pIndex).filter(pIndex=>pIndex!==activeCharacterIndex);const slot=companions.indexOf(i);const lateral=(slot===0?-1.05:1.05);const forwardX=Math.sin(moveAngle)*1.5,forwardZ=Math.cos(moveAngle)*1.5;const tx=active.root.position.x-forwardX+Math.cos(moveAngle)*lateral,tz=active.root.position.z-forwardZ-Math.sin(moveAngle)*lateral;c.root.position.x=damp(c.root.position.x,tx,7.5,dt);c.root.position.z=damp(c.root.position.z,tz,7.5,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
  // Resolve capsule-like horizontal overlaps between every pair of characters.
  for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++){const a=party[i].root.position,b=party[j].root.position;const dx=b.x-a.x,dz=b.z-a.z;const distance=Math.hypot(dx,dz);if(distance<1.05&&distance>0){const push=(1.05-distance)*.5;b.x+=dx/distance*push;b.z+=dz/distance*push;a.x-=dx/distance*push;a.z-=dz/distance*push}else if(distance===0){b.x+=.525;a.x-=.525}}
 }
