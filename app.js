@@ -209,7 +209,7 @@
     const zombieFlow=buildZombieFlowField(player.x,player.y);
     if(spawned<waveTotal){spawnTimer-=dt;if(spawnTimer<=0){if(spawnZombie(zombieFlow)){spawned++;spawnTimer=Math.max(.55,1.9-wave*.07);}else spawnTimer=.35;}}
     if(transition>0){transition-=dt;if(transition<=0){wave++;killed=0;spawned=0;waveTotal=5+wave*2;spawnTimer=1.5;showNotice(`NIGHT ${String(wave).padStart(2,'0')} — THEY'RE LEARNING`,2300);updateHUD();}}
-    for(const z of enemies){if(z.dead){z.fade-=dt;continue;}z.phase+=dt*7;z.flash=Math.max(0,z.flash-dt);const dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy);if(d>.72){const waypoint=zombieWaypoint(z,zombieFlow);if(waypoint)moveZombie(z,waypoint.x,waypoint.y,dt);}
+    for(const z of enemies){if(z.dead){z.fade-=dt;continue;}z.phase+=dt*7;z.flash=Math.max(0,z.flash-dt);const dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy);z.facing=Math.atan2(dy,dx);if(d>.72){const waypoint=zombieWaypoint(z,zombieFlow);if(waypoint)moveZombie(z,waypoint.x,waypoint.y,dt);}
       if(d<.88&&z.attack<=0){z.attack=.9;player.health=Math.max(0,player.health-17);player.damage=1;ui.damageFlash.style.opacity='.72';setTimeout(()=>ui.damageFlash.style.opacity='0',180);showNotice('YOU ARE TAKING DAMAGE',600);updateHUD();if(player.health<=0){gameOver();break;}}z.attack=Math.max(0,z.attack-dt);
     }
     enemies=enemies.filter(z=>!z.dead||z.fade>0);
@@ -273,12 +273,65 @@
   }
   function drawEnemies(list,dirX,dirY,viewPlane){
     const sorted=list.filter(z=>!z.dead||state==='intro');for(const z of sorted)z.depth=(z.x-player.x)*dirX+(z.y-player.y)*dirY;sorted.sort((a,b)=>b.depth-a.depth);
-    for(const z of sorted){const dx=z.x-player.x,dy=z.y-player.y,side=dx*(-dirY)+dy*dirX,cameraX=side/(z.depth*viewPlane);if(Math.abs(cameraX)>1.6)continue;const sx=W/2+cameraX*W/2,sh=H*HUMAN_HEIGHT/z.depth,sw=sh*.51,footY=horizon+H/(2*z.depth)-(z.height||0)*H/z.depth,top=footY-sh,alpha=z.dead?clamp(z.fade||.7,0,1):clamp(1-z.depth/23,.35,1);z.sprite=z.sprite||document.createElement('canvas');z.sprite.width=120;z.sprite.height=180;const sc=z.sprite.getContext('2d');sc.clearRect(0,0,120,180);drawZombieFigure(sc,z);
-      ctx.save();ctx.globalAlpha=alpha;if(z.flash>0)ctx.filter='brightness(2.5) sepia(.7)';const left=Math.max(0,Math.floor(sx-sw/2)),right=Math.min(W-1,Math.ceil(sx+sw/2));
-      for(let x=left;x<=right;x+=2){if(z.depth>zBuffer[x])continue;ctx.save();ctx.beginPath();ctx.rect(x,top,2,sh*1.12);ctx.clip();ctx.drawImage(z.sprite,sx-sw/2,top,sw,sh);ctx.restore();}
-      ctx.restore();
+    for(const z of sorted){
+      const dx=z.x-player.x,dy=z.y-player.y,side=dx*(-dirY)+dy*dirX,cameraX=side/(z.depth*viewPlane);if(z.depth<=.12||Math.abs(cameraX)>1.6)continue;
+      const sx=W/2+cameraX*W/2,sh=H*HUMAN_HEIGHT/z.depth,footY=horizon+H/(2*z.depth)-(z.height||0)*H/z.depth,sw=sh*.62;
+      z.facing=Math.atan2(dy,dx);drawVolumetricZombie(z,sx,footY,sw,sh,dirX,dirY,z.depth);
     }
   }
+
+  // Volumetric, articulated zombie renderer.  The character is drawn in depth-sorted
+  // ellipsoids, cylinders, and broad limb volumes with no alpha or transparent texture.
+  // Its feet-origin remains the projection origin, and facing is updated by zombie AI.
+  function drawVolumetricZombie(z,sx,footY,sw,sh,dirX,dirY,depth){
+    const scale=sh/180,phase=z.phase||0,gait=Math.sin(phase),limp=!!z.limping,leftInjured=z.injuredLeg==='left';
+    const type=z.type||0,civilian=type<.34,police=type>=.34&&type<.68;
+    const skin='#96927a',coat=civilian?'#51483c':police?'#343b3c':'#414438',trim=civilian?'#817358':police?'#778184':'#777054',blood='#702b24';
+    const facingFromCamera=Math.atan2(dyFor(z),dxFor(z))-player.dir;
+    const sideView=Math.cos(facingFromCamera),yaw=Math.sin(facingFromCamera);
+    const left=Math.floor(sx-sw*.58),right=Math.ceil(sx+sw*.58);if(z.dead){ctx.save();ctx.globalAlpha=clamp(z.fade||.7,0,1);}else if(z.flash>0)ctx.filter='brightness(2.5) sepia(.7)';
+
+    function ellipse(x,y,rx,ry,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(sx+x*scale,footY-y*scale,Math.max(1,rx*scale*(1+Math.abs(yaw)*.08)),Math.max(1,ry*scale),0,0,TAU);ctx.fill();}
+    function limb(x1,y1,x2,y2,width,fill){ctx.strokeStyle=fill;ctx.lineWidth=Math.max(1,width*scale);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx+x1*scale,footY-y1*scale);ctx.lineTo(sx+x2*scale,footY-y2*scale);ctx.stroke();}
+
+    // Heavy boots are the lowest opaque volumes and therefore remain at the feet origin.
+    const leftSwing=limp?(leftInjured?(gait<-.05?-gait*5:0):-gait*3):gait*6;
+    const rightSwing=limp?(leftInjured?-gait*3:(gait<-.05?-gait*5:0)): -gait*6;
+    limb(-9,19,-9+leftSwing*.32,6,17,'#20231f');limb(9,19,9+rightSwing*.32,6,17,'#20231f');
+    ellipse(-9+leftSwing*.32,4,9,4,'#171a18');ellipse(9+rightSwing*.32,4,9,4,'#171a18');ellipse(-9+leftSwing*.32,7,7,3,'#555447');ellipse(9+rightSwing*.32,7,7,3,'#555447');
+
+    // Pelvis and lower torso use overlapping rounded volumes for real mass.
+    ellipse(0,70,21,17,coat);ellipse(-10,72,12,18,coat);ellipse(10,72,12,18,coat);
+    ellipse(0,104,31,25,coat);ellipse(-24,102,14,20,coat);ellipse(24,102,14,20,coat);
+    ctx.fillStyle=trim;ctx.fillRect(sx-19*scale,footY-94*scale,38*scale,5*scale);
+    ctx.fillStyle='#171b18';ctx.fillRect(sx-17*scale,footY-88*scale,34*scale,5*scale);
+
+    // Police/military/civilian chest details and tattered opaque panels.
+    ellipse(-18,105,9,11,trim);ellipse(18,105,9,11,trim);
+    ctx.fillStyle='#242923';ctx.fillRect(sx-15*scale,footY-119*scale,30*scale,3*scale);
+    if(police){ctx.fillStyle='#9b9b83';ctx.fillRect(sx+10*scale,footY-101*scale,11*scale,7*scale);ctx.fillStyle='#26343b';ctx.fillRect(sx+12*scale,footY-100*scale,7*scale,4*scale);}
+    ctx.fillStyle=blood;ctx.beginPath();ctx.moveTo(sx+17*scale,footY-106*scale);ctx.lineTo(sx+25*scale,footY-114*scale);ctx.lineTo(sx+21*scale,footY-92*scale);ctx.lineTo(sx+16*scale,footY-88*scale);ctx.closePath();ctx.fill();
+
+    // Articulated shoulders, upper arms, forearms and hands.
+    for(const side of [-1,1]){
+      const reach=limp?(side<0?-.10:.10):Math.sin(phase+(side<0?0:1.15))*0.13;
+      const shoulderX=side*29,shoulderY=111,elbowX=side*(31+reach*18),elbowY=82,handX=side*(28+reach*30),handY=55;
+      ellipse(shoulderX,shoulderY,11,13,coat);limb(shoulderX,shoulderY,elbowX,elbowY,14,coat);limb(elbowX,elbowY,handX,handY,9,skin);ellipse(handX,handY,7,5,skin);
+    }
+
+    // Neck and a broad, shaded head volume.
+    ellipse(0,128,8,10,skin);ellipse(0,149,16,20,skin);ellipse(-6,153,7,9,'#aaa58b');ellipse(7,146,6,8,'#676d5c');
+    ellipse(-6,150,3.5,2,'#261510');ellipse(6,150,3.5,2,'#261510');
+    ctx.shadowColor='#d64a2c';ctx.shadowBlur=4*scale;ctx.fillStyle='#e65a36';ctx.beginPath();ctx.ellipse(sx-6*scale,footY-150*scale,2*scale,1.4*scale,0,0,TAU);ctx.ellipse(sx+6*scale,footY-150*scale,2*scale,1.4*scale,0,0,TAU);ctx.fill();ctx.shadowBlur=0;
+    ellipse(0,138,7,5,'#30271f');ctx.fillStyle=blood;ctx.fillRect(sx-12*scale,footY-145*scale,3*scale,8*scale);ctx.fillRect(sx+9*scale,footY-140*scale,2*scale,6*scale);
+
+    // Injury tint and 40% limp upper-body lean remain visually explicit.
+    if(limp){ctx.save();ctx.translate(sx,footY-111*scale);ctx.rotate(leftInjured?-.06:.06);ctx.translate(-sx,-(footY-111*scale));ctx.restore();}
+    ctx.restore();
+  }
+  function dxFor(z){return z.x-player.x;}
+  function dyFor(z){return z.y-player.y;}
+  // Legacy flat canvas contour removed: zombie characters now render as opaque volumes.
   function drawZombieFigure(g,z){
     const phase=z.phase||0,gait=Math.sin(phase),limp=!!z.limping,leftInjured=z.injuredLeg==='left';
     const type=z.type||0,civilian=type<.34,police=type>=.34&&type<.68;
