@@ -26,6 +26,15 @@
     <div class="location"><span class="location-icon">⌖</span><span id="location-name">MOSSGLEN FOREST</span><span class="location-sep">/</span><span id="location-sub">NORTH TRAIL</span></div>
     <div id="prompt" class="prompt"><span class="keycap">E</span><span>Investigate the portal</span></div>
     <div class="controls-hint"><span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN</div>
+    <section id="combat-hud" class="combat-hud hidden" aria-label="Combat status">
+      <div class="weapon-readout"><span class="hud-kicker">EQUIPPED</span><strong id="weapon-name">GUN</strong><span id="weapon-detail">12 / 48</span></div>
+      <div class="resource-readout"><span>HEALTH <b id="health-value">100</b></span><i><em id="health-fill"></em></i><span>MANA <b id="mana-value">100</b></span><i><em id="mana-fill"></em></i><span id="potion-count">POTIONS 3</span></div>
+      <div id="spell-overlay" class="spell-overlay" aria-label="Quick cast spells">
+        <span class="hud-kicker">HOLD LB / L1 · QUICK CAST</span>
+        <div><b><i data-spell-button="0">A</i> 1 · ARC</b><b><i data-spell-button="1">B</i> 2 · WARD</b><b><i data-spell-button="2">X</i> 3 · BURST</b><b><i data-spell-button="3">Y</i> 4 · BLINK</b></div>
+      </div>
+    </section>
+    <div id="aim-reticle" class="aim-reticle hidden" aria-hidden="true">＋</div>
     <div id="toast" class="toast"></div>
     <div id="controller-banner" class="controller-banner" role="status" aria-live="polish">Controller Connected</div>
     <section id="title-screen" class="screen title-screen">
