@@ -45,7 +45,7 @@ for(let i=0;i<230;i++){
   const pebble=makeMesh(new THREE.DodecahedronGeometry(r,0),i%5===0?materials.moss:i%3===0?materials.stone2:materials.stone);pebble.position.set(p.x,r*.45,p.z);pebble.scale.set(.8+rand()*.9,.45+rand()*.45,.7+rand()*.8);pebble.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);setShadow(pebble,false);
 }
 for(let i=0;i<28;i++){
-  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();p.addScaledVector(n,(i%2?1:-1)*(2.9+rand()*1.15));
+  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();p.addScaledVector(n,(i%2?1:-1)*(3.55+rand()*1.15));
   const patch=makeMesh(new THREE.CircleGeometry(.25+rand()*1.1,10),i%3?materials.moss:mat('#5b5541',1));patch.position.set(p.x,.006,p.z);patch.rotation.x=-Math.PI/2;patch.rotation.z=rand()*Math.PI;
 }
 const pathEdgeMat=mat('#506045');
@@ -53,15 +53,19 @@ for(const side of [-1,1]){
   const points=[];for(let i=0;i<110;i++){const p=pathCurve.getPoint(i/109);const tangent=pathCurve.getTangent(i/109);const n=V(-tangent.z,0,tangent.x).normalize();points.push(p.addScaledVector(n,side*(3.05+Math.sin(i*.7)*.22)).add(V(0,.012,0)))}
   const g=new THREE.BufferGeometry().setFromPoints(points);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:'#53634b',transparent:true,opacity:.72}));forest.add(l);
 }
-// Moss rocks and fallen timber establish a dense, readable forest edge.
+// Curve-aware prop placement keeps every rock and fallen log outside the full walking lane.
+const pathDistance=(x,z)=>{let closest=Infinity;for(let j=0;j<220;j++){const p=pathCurve.getPoint(j/219);const d=Math.hypot(x-p.x,z-p.z);if(d<closest)closest=d}return closest};
+// Moss rocks establish a dense, readable forest edge.
 for(let i=0;i<68;i++){
   const x=(rand()-.5)*68,z=(rand()-.5)*80;
-  if(Math.abs(x)<4.4 && z>-28 && z<26) continue;
+  if(pathDistance(x,z)<5.4) continue;
   const r=.18+rand()*.85;const rock=makeMesh(new THREE.DodecahedronGeometry(r,1),i%3?materials.stone:materials.moss);
   rock.position.set(x,r*.38,z);rock.scale.set(1+rand(),.5+rand()*.35,.7+rand()*.5);rock.rotation.set(rand(),rand()*Math.PI,rand());rock.castShadow=true;rock.receiveShadow=true;
 }
 for(let i=0;i<20;i++){
-  const x=(rand()-.5)*66,z=(rand()-.5)*72;
+  let x,z,attempt=0;
+  do{x=(rand()-.5)*66;z=(rand()-.5)*72;attempt++}while(pathDistance(x,z)<6.8&&attempt<60);
+  if(pathDistance(x,z)<6.8)continue;
   const log=makeMesh(new THREE.CylinderGeometry(.13,.21,2.2+rand()*2.2,8),materials.barkLight);
   log.position.set(x,.26,z);log.rotation.set(0,rand()*Math.PI,Math.PI/2+(rand()-.5)*.25);setShadow(log);
 }
@@ -69,8 +73,9 @@ for(let i=0;i<20;i++){
 const trunkGeo=new THREE.CylinderGeometry(.28,.62,1,12,7,false);
 const crownGeo=new THREE.IcosahedronGeometry(1,2);
 for(let i=0;i<155;i++){
-  const angle=rand()*Math.PI*2, radius=7+rand()*26;
-  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  let angle, radius, x, z, attempt=0;
+  do{angle=rand()*Math.PI*2;radius=7+rand()*26;x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;attempt++}while(pathDistance(x,z)<7.2&&attempt<60);
+  if(pathDistance(x,z)<7.2)continue;
   const h=10+rand()*12, trunk=makeMesh(trunkGeo,i%4===0?materials.barkLight:i%7===0?materials.barkDeep:materials.bark);
   trunk.position.set(x,h/2-.1,z);trunk.scale.set(.72+rand()*.9,h,.72+rand()*.9);trunk.rotation.z=(rand()-.5)*.11;setShadow(trunk);
 
@@ -81,8 +86,10 @@ for(let i=0;i<155;i++){
 
   for(let rootIndex=0;rootIndex<5;rootIndex++){
     const a=rootIndex/5*Math.PI*2+(rand()-.5)*.28, length=1.8+rand()*2.8;
+    const rx=x+Math.cos(a)*(.9+length*.42),rz=z+Math.sin(a)*(.9+length*.42);
+    if(pathDistance(rx,rz)<5.4)continue;
     const root=makeMesh(new THREE.CapsuleGeometry(.11+rand()*.09,length,4,7),rootIndex%4===0?materials.moss:materials.bark);
-    root.position.set(x+Math.cos(a)*(.9+length*.42),.22,z+Math.sin(a)*(.9+length*.42));root.rotation.z=Math.cos(a)*1.04+(rand()-.5)*.12;root.rotation.x=-Math.sin(a)*1.04+(rand()-.5)*.12;setShadow(root,false);
+    root.position.set(rx,.22,rz);root.rotation.z=Math.cos(a)*1.04+(rand()-.5)*.12;root.rotation.x=-Math.sin(a)*1.04+(rand()-.5)*.12;setShadow(root,false);
   }
 
   if(i%3===0){
@@ -116,12 +123,16 @@ for(const crossing of [{t:.33,curve:streamCurve1},{t:.65,curve:streamCurve2}]){
   const bridge=new THREE.Group();bridge.position.set(p.x,.12,p.z);bridge.rotation.y=angle;forest.add(bridge);
   for(let i=-2;i<=2;i++){const plank=makeMesh(new THREE.BoxGeometry(.82,.10,2.15),materials.barkLight,bridge);plank.position.set(i*.78,.02,0);plank.rotation.y=(rand()-.5)*.04;setShadow(plank);}
 }
-// Dense fern clusters and broad bushes fill the forest edge and keep the central trail readable.
+// Dense fern clusters and broad bushes frame only the two outer edges of the winding trail.
 for(let i=0;i<190;i++){
- const x=(rand()-.5)*74,z=(rand()-.5)*132;if(Math.abs(x)<4&&z>-55&&z<57)continue;
+ const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
+ const side=i%2?-1:1,offset=3.55+rand()*3.15;
+ p.addScaledVector(n,side*offset);
+ const x=p.x,z=p.z;
+ if(pathDistance(x,z)<3.25)continue;
  const group=new THREE.Group();group.position.set(x,0,z);forest.add(group);
- const count=4+Math.floor(rand()*4);
- for(let j=0;j<count;j++){const leaf=makeMesh(new THREE.ConeGeometry(.15+rand()*.12,.9+rand()*.6,5),j%3===0?materials.moss:materials.leaf2,group);leaf.position.set((rand()-.5)*.5,.3+rand()*.2,(rand()-.5)*.5);leaf.rotation.z=(rand()-.5)*1.4;leaf.rotation.x=(rand()-.5)*1.4;leaf.castShadow=true;}
+ const count=5+Math.floor(rand()*5);
+ for(let j=0;j<count;j++){const leaf=makeMesh(new THREE.ConeGeometry(.16+rand()*.13,1+rand()*.65,5),j%3===0?materials.moss:j%3===1?materials.leaf:materials.leaf3,group);leaf.position.set((rand()-.5)*.65,.3+rand()*.25,(rand()-.5)*.65);leaf.rotation.z=(rand()-.5)*1.45;leaf.rotation.x=(rand()-.5)*1.45;leaf.castShadow=true;}
 }
 // Trail-edge mushrooms glow softly without spilling onto the playable dirt path.
 for(let i=0;i<26;i++){
