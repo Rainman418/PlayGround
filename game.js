@@ -438,13 +438,13 @@ const ui={
  chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button')
 };
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0,paused:false};
-const player=new THREE.Object3D();player.position.set(0,0,20);scene.add(player);
+const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
 let activeCharacterIndex=0;
 const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
 const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 const spawnPositions=[-1.2,0,1.2];
-party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,20);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
+party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
 window.addEventListener('keydown',e=>{
   keys[e.code]=true;
@@ -727,7 +727,7 @@ function updateMovement(dt){
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
  const length=Math.hypot(dx,dz)||1,active=activeCharacter();
  active.root.position.x+=dx/length*speed*dt;active.root.position.z+=dz/length*speed*dt;
- if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,30)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
+ if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,54)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
  syncActiveCharacterPosition();
  const moveAngle=Math.atan2(dx,dz);
  party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{const companions=party.map((p,pIndex)=>pIndex).filter(pIndex=>pIndex!==activeCharacterIndex);const slot=companions.indexOf(i);const lateral=(slot===0?-1.05:1.05);const forwardX=Math.sin(moveAngle)*1.5,forwardZ=Math.cos(moveAngle)*1.5;const tx=active.root.position.x-forwardX+Math.cos(moveAngle)*lateral,tz=active.root.position.z-forwardZ-Math.sin(moveAngle)*lateral;c.root.position.x=damp(c.root.position.x,tx,7.5,dt);c.root.position.z=damp(c.root.position.z,tz,7.5,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
@@ -792,4 +792,4 @@ function animate(){
  if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
  renderer.render(scene,camera);
 }
-camera.position.set(5.8,4.1,26);camera.lookAt(0,1.2,18);animate();
+camera.position.set(6.3,4.1,60.3);camera.lookAt(0,1.2,54);animate();
