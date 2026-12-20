@@ -792,4 +792,4 @@ function animate(){
  if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
  renderer.render(scene,camera);
 }
-camera.position.set(6.3,4.1,60.3);camera.lookAt(0,1.2,54);animate();
+camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);animate();
