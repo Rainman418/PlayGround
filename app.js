@@ -14,9 +14,7 @@
   const MAP = mapRows.map(row => row.split(''));
   const MW = MAP[0].length, MH = MAP.length;
   const solid = (x,y) => { const mx=Math.floor(x), my=Math.floor(y); return mx<0||my<0||mx>=MW||my>=MH||MAP[my][mx]==='#'; };
-  const HUMAN_CAPSULE_RADIUS=.22,HUMAN_HEIGHT=1.72,HUMAN_SHOULDER_WIDTH=.46;
-  const ZOMBIE_FIGURE_HEIGHT=159,ZOMBIE_SHOULDER_WIDTH=56;
-  const ZOMBIE_MODEL_SCALE_X=HUMAN_SHOULDER_WIDTH*ZOMBIE_FIGURE_HEIGHT/(HUMAN_HEIGHT*ZOMBIE_SHOULDER_WIDTH);
+  const HUMAN_CAPSULE_RADIUS=.22,HUMAN_HEIGHT=1.8,HUMAN_SHOULDER_WIDTH=.46;
   const player = {x:9.55,y:15.15,height:0,verticalVelocity:0,dir:0,health:100,ammo:8,reserve:64,score:0,walk:0,recoil:0,muzzle:0,damage:0,shootCD:0,reload:0,attackCD:0,sprint:false};
   let state='intro', wave=1, spawned=0, killed=0, waveTotal=0, spawnTimer=0, transition=0, enemies=[], keys={}, pointer={locked:false}, firing=false, reloading=false, meleeTimer=0, frame=0, lastTime=0, gamepads=new Map(), lookTouch=null, moveTouch=null, touchFire=false, touchADS=false, touchRun=false, activeGamepad=null, controllerBrand=null, controllerToastTimer=null, interactHold=false, hitTimeout;
   const FOV=.66, planeScale=Math.tan(FOV/2), zBuffer=new Float32Array(W), TAU=Math.PI*2;
@@ -275,53 +273,100 @@
   }
   function drawEnemies(list,dirX,dirY,viewPlane){
     const sorted=list.filter(z=>!z.dead||state==='intro');for(const z of sorted)z.depth=(z.x-player.x)*dirX+(z.y-player.y)*dirY;sorted.sort((a,b)=>b.depth-a.depth);
-    for(const z of sorted){const dx=z.x-player.x,dy=z.y-player.y,side=dx*(-dirY)+dy*dirX,cameraX=side/(z.depth*viewPlane);if(Math.abs(cameraX)>1.6)continue;const sx=W/2+cameraX*W/2,humanPixels=H*1.36/z.depth*(HUMAN_HEIGHT/1.72),sh=humanPixels,sw=sh*(HUMAN_SHOULDER_WIDTH/HUMAN_HEIGHT),footY=horizon+H/(2*z.depth)-(z.height||0)*H/z.depth,top=footY-sh,alpha=z.dead?clamp(z.fade||.7,0,1):clamp(1-z.depth/23,.35,1);z.sprite=z.sprite||document.createElement('canvas');z.sprite.width=120;z.sprite.height=180;const sc=z.sprite.getContext('2d');sc.clearRect(0,0,120,180);drawZombieFigure(sc,z);
+    for(const z of sorted){const dx=z.x-player.x,dy=z.y-player.y,side=dx*(-dirY)+dy*dirX,cameraX=side/(z.depth*viewPlane);if(Math.abs(cameraX)>1.6)continue;const sx=W/2+cameraX*W/2,sh=H*HUMAN_HEIGHT/z.depth,sw=sh*.51,footY=horizon+H/(2*z.depth)-(z.height||0)*H/z.depth,top=footY-sh,alpha=z.dead?clamp(z.fade||.7,0,1):clamp(1-z.depth/23,.35,1);z.sprite=z.sprite||document.createElement('canvas');z.sprite.width=120;z.sprite.height=180;const sc=z.sprite.getContext('2d');sc.clearRect(0,0,120,180);drawZombieFigure(sc,z);
       ctx.save();ctx.globalAlpha=alpha;if(z.flash>0)ctx.filter='brightness(2.5) sepia(.7)';const left=Math.max(0,Math.floor(sx-sw/2)),right=Math.min(W-1,Math.ceil(sx+sw/2));
       for(let x=left;x<=right;x+=2){if(z.depth>zBuffer[x])continue;ctx.save();ctx.beginPath();ctx.rect(x,top,2,sh*1.12);ctx.clip();ctx.drawImage(z.sprite,sx-sw/2,top,sw,sh);ctx.restore();}
       ctx.restore();
     }
   }
   function drawZombieFigure(g,z){
-    const swing=Math.sin(z.phase||0)*8,skin=z.type>.65?'#777568':'#6d7060',coat=z.type>.68?'#493d36':z.type<.26?'#44473c':'#343a34';
+    const phase=z.phase||0,gait=Math.sin(phase),limp=!!z.limping,leftInjured=z.injuredLeg==='left';
+    const type=z.type||0,civilian=type<.34,police=type>=.34&&type<.68;
+    const skin=type>.78?'#aaa18b':'#888b79',coat=civilian?'#51483c':police?'#343b3c':'#414438';
+    const trim=civilian?'#817358':police?'#778184':'#777054',blood='#702b24';
+    const shade=g.createLinearGradient(-34,0,34,0);shade.addColorStop(0,'#111411');shade.addColorStop(.24,coat);shade.addColorStop(.72,coat);shade.addColorStop(1,'#171a17');
+    const legSwing=limp?gait*3:gait*6,drag=limp&&gait<-.05?-gait*5:0;
+    const leftShift=limp?(leftInjured?drag+3:-legSwing):legSwing,rightShift=limp?(leftInjured?-legSwing:drag-3):-legSwing;
     g.save();
-    // Normalize the authored 120x180 sprite to the exact 1:1 humanoid proportions.
-    g.translate(60,180);g.scale(ZOMBIE_MODEL_SCALE_X,ZOMBIE_MODEL_SCALE_X);g.translate(0,-180);
-    // Long, dragged legs with torn hems and heavy boots.
-    if(z.limping){
-      const gait=Math.sin(z.phase||0),drag=gait<-.15?-gait*4:0;
-      const leftInjured=z.injuredLeg==='left',injuredShift=leftInjured?-3:3;
-      const leftSwing=leftInjured?injuredShift+drag:Math.max(-4,gait*7);
-      const rightSwing=leftInjured?Math.max(-4,-gait*7):injuredShift-drag;
-      g.fillStyle='#111310';
-      g.beginPath();g.moveTo(-20,111);g.lineTo(-2,111);g.lineTo(-5+leftSwing*.32,161);g.lineTo(-25+leftSwing*.32,163);g.closePath();g.fill();
-      g.beginPath();g.moveTo(3,111);g.lineTo(22,109);g.lineTo(28+rightSwing*.32,160);g.lineTo(8+rightSwing*.32,163);g.closePath();g.fill();
-      g.fillStyle=coat;g.fillRect(-28+leftSwing*.35,157,30,11);g.fillRect(6+rightSwing*.35,157,28,12);
-      g.fillStyle='#77705b';g.fillRect(-14+leftSwing*.18,117,6,25);g.fillRect(11+rightSwing*.18,121,4,21);
-      g.save();g.translate(0,113);g.rotate(leftInjured?-.055-Math.abs(gait)*.018:.055+Math.abs(gait)*.018);g.translate(0,-113);
-    }else{
-      g.fillStyle='#111310';g.beginPath();g.moveTo(-20,111);g.lineTo(-2,111);g.lineTo(-5+swing*.4,161);g.lineTo(-25+swing*.4,163);g.closePath();g.fill();g.beginPath();g.moveTo(3,111);g.lineTo(22,109);g.lineTo(28-swing*.35,160);g.lineTo(8-swing*.35,163);g.closePath();g.fill();
-      g.fillStyle=coat;g.fillRect(-28+swing*.35,157,30,11);g.fillRect(6-swing*.3,157,28,12);g.fillStyle='#77705b';g.fillRect(-14,117,6,25);g.fillRect(11,121,4,21);
-    }
-    // Torso, ragged uniform, and a narrow strip of exposed neck.
-    g.fillStyle=skin;g.fillRect(-7,46,15,16);g.fillStyle=coat;g.beginPath();g.moveTo(-23,59);g.lineTo(20,57);g.lineTo(27,113);g.lineTo(13,122);g.lineTo(0,114);g.lineTo(-15,124);g.lineTo(-28,113);g.closePath();g.fill();
-    g.fillStyle='#77705b';g.beginPath();g.moveTo(-18,70);g.lineTo(-9,69);g.lineTo(-12,93);g.lineTo(-20,96);g.closePath();g.fill();g.fillStyle='#1e211c';g.fillRect(2,69,3,31);g.fillStyle='#9a3428';g.fillRect(-4,81,6,8);g.fillStyle='#b4a57f';g.fillRect(11,65,4,3);g.fillRect(11,72,4,3);
-    // Shoulders and reaching, crooked arms.
-    g.save();g.translate(-20,63);g.rotate(-.16+Math.sin(z.phase||0)*.055);g.fillStyle=coat;g.fillRect(-9,-5,18,18);g.fillStyle=skin;g.beginPath();g.moveTo(-8,8);g.lineTo(8,9);g.lineTo(16,45);g.lineTo(6,53);g.lineTo(-3,34);g.closePath();g.fill();g.fillStyle='#373a31';g.fillRect(5,45,11,7);g.restore();
-    g.save();g.translate(20,62);g.rotate(.48+Math.sin((z.phase||0)+1)*.07);g.fillStyle=coat;g.fillRect(-8,-5,18,17);g.fillStyle=skin;g.beginPath();g.moveTo(-7,8);g.lineTo(8,7);g.lineTo(12,40);g.lineTo(3,53);g.lineTo(-5,40);g.closePath();g.fill();g.fillStyle='#73715f';g.fillRect(1,47,10,6);g.restore();
-    // Hunched head with torn hairline, sunken sockets, and an ember eye.
-    g.fillStyle=skin;g.beginPath();g.ellipse(0,36,16,19,-.12,0,TAU);g.fill();g.fillStyle='#292921';g.beginPath();g.moveTo(-16,31);g.lineTo(-13,19);g.lineTo(-3,16);g.lineTo(2,20);g.lineTo(10,17);g.lineTo(16,27);g.lineTo(11,30);g.lineTo(1,27);g.lineTo(-8,31);g.closePath();g.fill();
-    g.fillStyle='#171916';g.fillRect(-9,34,6,4);g.fillRect(4,33,6,4);g.fillStyle='#ad382b';g.fillRect(-8,35,3,2);g.fillRect(5,34,3,2);g.fillStyle='#c2b79a';g.fillRect(-5,46,10,2);g.fillStyle='#30251f';g.fillRect(-3,48,7,3);
-    // Scars and dried blood.
-    g.fillStyle='#94372b';g.fillRect(-13,42,3,5);g.fillRect(11,39,2,5);g.fillStyle='#c0b49a55';g.fillRect(-12,30,4,1);
-    if(z.limping)g.restore();
+    // Sturdy hips, shaped trouser legs, stitched panels and heavy ground-contact boots.
+    g.fillStyle=shade;g.beginPath();g.moveTo(-17,106);g.lineTo(17,106);g.lineTo(20,121);g.lineTo(13,129);g.lineTo(-13,129);g.lineTo(-21,121);g.closePath();g.fill();
+    const drawLeg=(x,swing,injured)=>{
+      const kneeX=x+swing*.48,ankleX=x+swing;
+      g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#20231f';g.lineWidth=19;g.beginPath();g.moveTo(x,119);g.lineTo(kneeX,144);g.lineTo(ankleX,164);g.stroke();
+      g.strokeStyle=shade;g.lineWidth=15;g.beginPath();g.moveTo(x,119);g.lineTo(kneeX,144);g.lineTo(ankleX,163);g.stroke();
+      g.strokeStyle=trim;g.lineWidth=2;g.beginPath();g.moveTo(x+(x<0?4:-4),127);g.lineTo(kneeX+(x<0?4:-4),146);g.stroke();
+      g.fillStyle='#262822';g.fillRect(ankleX-8,157,16,6);g.fillStyle='#171a18';g.beginPath();g.moveTo(ankleX-8,161);g.lineTo(ankleX+7,161);g.lineTo(ankleX+13,179);g.lineTo(ankleX-12,179);g.closePath();g.fill();
+      g.fillStyle='#555447';g.fillRect(ankleX-7,164,13,2);g.strokeStyle='#9b9275';g.lineWidth=1;for(let i=0;i<3;i++){g.beginPath();g.moveTo(ankleX-3,165+i*2);g.lineTo(ankleX+3,166+i*2);g.stroke();}
+      if(injured){g.fillStyle='#642a23';g.fillRect(kneeX-5,140,9,4);g.fillStyle='#b47759';g.fillRect(kneeX+2,142,2,3);}
+      g.restore();
+    };
+    drawLeg(-9,leftShift,limp&&leftInjured);drawLeg(9,rightShift,limp&&!leftInjured);
+    // Limp favors the uninjured side and pitches the shoulders over the dragging leg.
+    if(limp){g.save();g.translate(0,111);g.rotate(leftInjured?-.075-Math.abs(gait)*.025:.075+Math.abs(gait)*.025);g.translate(0,-111);}
+    // Neck and broad, rounded torso silhouette, with torn layered uniform panels.
+    g.fillStyle=skin;g.beginPath();g.roundRect(-7,43,14,19,5);g.fill();
+    g.fillStyle=shade;g.beginPath();g.moveTo(-13,51);g.quadraticCurveTo(-25,51,-30,59);g.lineTo(-27,91);g.quadraticCurveTo(-25,105,-19,115);g.lineTo(-13,121);g.lineTo(0,117);g.lineTo(13,121);g.lineTo(21,114);g.quadraticCurveTo(27,101,28,88);g.lineTo(30,60);g.quadraticCurveTo(24,51,13,51);g.closePath();g.fill();
+    // Torn shirt opening, seams, utility pockets and uniform-specific markings.
+    g.fillStyle='#191d19';g.beginPath();g.moveTo(-7,53);g.lineTo(0,63);g.lineTo(8,53);g.lineTo(4,79);g.lineTo(0,86);g.lineTo(-5,78);g.closePath();g.fill();
+    g.strokeStyle=trim;g.lineWidth=2;g.beginPath();g.moveTo(-20,65);g.lineTo(-22,101);g.moveTo(20,64);g.lineTo(19,101);g.moveTo(-13,111);g.lineTo(13,111);g.stroke();
+    g.fillStyle=trim;g.fillRect(-23,75,10,14);g.fillRect(13,74,10,15);g.fillStyle='#252923';g.fillRect(-21,78,7,2);g.fillRect(15,77,7,2);
+    g.fillStyle='#171b18';g.fillRect(-19,91,38,5);g.fillStyle='#8c7650';g.fillRect(-3,90,7,7);
+    if(police){g.fillStyle='#9b9b83';g.fillRect(11,61,11,7);g.fillStyle='#26343b';g.fillRect(13,62,7,4);g.fillStyle='#a9a28d';g.fillRect(-23,60,8,2);}
+    if(!civilian){g.fillStyle='#242923';g.fillRect(-18,99,10,9);g.fillRect(9,99,10,9);g.fillStyle='#9b8754';g.fillRect(-16,101,6,2);g.fillRect(11,101,6,2);}
+    // Scraped fabric, exposed skin and blood-dark tears.
+    g.fillStyle='#a39a80';g.beginPath();g.moveTo(-28,83);g.lineTo(-23,79);g.lineTo(-20,91);g.lineTo(-26,96);g.closePath();g.fill();
+    g.fillStyle=blood;g.beginPath();g.moveTo(18,86);g.lineTo(25,82);g.lineTo(23,94);g.lineTo(19,101);g.lineTo(16,94);g.closePath();g.fill();
+    g.fillStyle='#c0b79a55';g.fillRect(-17,67,2,20);g.fillRect(16,68,2,12);
+    // Thick hanging arms, animated reach and broken wrist silhouettes.
+    const drawArm=(side)=>{
+      const wave=Math.sin(phase+(side<0?0:1.15)),rotation=(side<0?-.3:.42)+wave*.18+(limp?(leftInjured?(side<0?-.12:.08):(side<0?.08:-.12)):0);
+      g.save();g.translate(side*25,59);g.rotate(rotation);
+      g.fillStyle=shade;g.beginPath();g.ellipse(0,8,10,13,-.1,0,TAU);g.fill();
+      g.strokeStyle=shade;g.lineWidth=15;g.lineCap='round';g.beginPath();g.moveTo(0,12);g.lineTo(side<0?-2:3,35);g.lineTo(side<0?7:-5,51);g.stroke();
+      g.strokeStyle=skin;g.lineWidth=10;g.beginPath();g.moveTo(side<0?-2:3,35);g.lineTo(side<0?7:-5,51);g.stroke();
+      g.fillStyle='#272923';g.fillRect(side<0?2:-10,43,13,7);g.fillStyle=skin;g.beginPath();g.ellipse(side<0?9:-7,55,7,5,-.4,0,TAU);g.fill();
+      g.fillStyle=blood;g.fillRect(side<0?5:-9,48,5,3);g.restore();
+    };
+    drawArm(-1);drawArm(1);
+    // Slack, hunched head with mottled highlights, torn scalp and sunken glowing eyes.
+    g.fillStyle=skin;g.beginPath();g.ellipse(0,31,15,19,-.12,0,TAU);g.fill();
+    g.fillStyle='#d2c7a8';g.beginPath();g.ellipse(-5,25,5,8,-.25,0,TAU);g.fill();g.fillStyle='#55594e';g.beginPath();g.ellipse(7,38,5,4,.3,0,TAU);g.fill();
+    g.fillStyle='#232720';g.beginPath();g.moveTo(-15,27);g.lineTo(-13,17);g.lineTo(-7,13);g.lineTo(-1,17);g.lineTo(6,13);g.lineTo(14,20);g.lineTo(15,28);g.lineTo(7,25);g.lineTo(0,28);g.lineTo(-8,25);g.closePath();g.fill();
+    g.fillStyle='#111511';g.beginPath();g.ellipse(-6,31,4,3,0,0,TAU);g.ellipse(6,31,4,3,0,0,TAU);g.fill();
+    g.shadowColor='#d64a2c';g.shadowBlur=7;g.fillStyle='#e65a36';g.beginPath();g.ellipse(-6,31,2,1.5,0,0,TAU);g.ellipse(6,31,2,1.5,0,0,TAU);g.fill();g.shadowBlur=0;
+    g.fillStyle='#30271f';g.beginPath();g.moveTo(-5,43);g.lineTo(4,44);g.lineTo(7,48);g.lineTo(-4,47);g.closePath();g.fill();g.fillStyle='#c5b99c';g.fillRect(-3,45,7,2);
+    g.fillStyle=blood;g.beginPath();g.moveTo(-12,35);g.lineTo(-9,36);g.lineTo(-11,44);g.lineTo(-14,46);g.closePath();g.fill();g.fillRect(10,39,2,6);
+    if(limp)g.restore();
     g.restore();
   }
   function drawWeapon(){
-    const sway=Math.sin(player.walk||frame*.035)*4,raise=player.recoil*12+(player.reload>0?Math.sin((1.15-player.reload)*Math.PI)*33:0),x=W*.7+sway,y=H+38+raise;
+    const sway=Math.sin(player.walk||frame*.035)*4,raise=player.recoil*12+(player.reload>0?Math.sin((1.15-player.reload)*Math.PI)*33:0),x=W*.7+sway,y=H-24+raise;
     ctx.save();ctx.translate(x,y);ctx.rotate(-.07);
-    // Forearm, wrapped glove, slide, and battered service pistol.
-    ctx.fillStyle='#282c29';ctx.beginPath();ctx.moveTo(-61,-26);ctx.lineTo(-10,-52);ctx.lineTo(26,-15);ctx.lineTo(72,73);ctx.lineTo(-54,91);ctx.closePath();ctx.fill();ctx.fillStyle='#635b49';ctx.beginPath();ctx.moveTo(-31,-39);ctx.lineTo(9,-54);ctx.lineTo(38,-16);ctx.lineTo(6,25);ctx.lineTo(-43,2);ctx.closePath();ctx.fill();ctx.fillStyle='#20231f';ctx.beginPath();ctx.moveTo(-10,-79);ctx.lineTo(74,-73);ctx.lineTo(72,-30);ctx.lineTo(-18,-31);ctx.closePath();ctx.fill();ctx.fillStyle='#505147';ctx.fillRect(-11,-75,77,5);ctx.fillStyle='#111411';ctx.fillRect(45,-85,45,16);ctx.fillStyle='#6c6b5b';ctx.fillRect(3,-68,43,3);ctx.fillStyle='#151815';ctx.fillRect(9,-32,23,53);ctx.fillStyle='#4b4d43';ctx.fillRect(11,-29,19,40);ctx.fillStyle='#282b26';ctx.fillRect(13,-26,15,32);ctx.fillStyle='#8c8063';ctx.fillRect(5,-57,8,2);ctx.fillRect(58,-67,6,2);
-    ctx.strokeStyle='#151815';ctx.lineWidth=4;ctx.beginPath();ctx.arc(37,-34,11,0,Math.PI);ctx.stroke();ctx.fillStyle='#6f6853';ctx.fillRect(-45,-8,33,5);ctx.fillStyle='#242722';ctx.fillRect(-42,0,9,24);ctx.fillStyle='#b09b6d';ctx.fillRect(-23,11,3,4);ctx.restore();
+    // Surplus jacket sleeves, reinforced seams, worn elbow panels and fingerless gloves.
+    const sleeve=ctx.createLinearGradient(-74,-20,35,72);sleeve.addColorStop(0,'#171c19');sleeve.addColorStop(.42,'#42463a');sleeve.addColorStop(.78,'#292e28');sleeve.addColorStop(1,'#171a17');
+    ctx.fillStyle=sleeve;ctx.beginPath();ctx.moveTo(-67,30);ctx.lineTo(-50,-22);ctx.lineTo(-19,-50);ctx.lineTo(20,-17);ctx.lineTo(48,22);ctx.lineTo(25,82);ctx.lineTo(-79,95);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#696047';ctx.beginPath();ctx.moveTo(-63,23);ctx.lineTo(-48,-24);ctx.lineTo(-34,-37);ctx.lineTo(-8,-14);ctx.lineTo(-26,22);ctx.lineTo(-41,64);ctx.lineTo(-72,72);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#969077';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-55,-18);ctx.lineTo(-36,-30);ctx.lineTo(-18,-14);ctx.moveTo(-63,34);ctx.lineTo(-43,41);ctx.lineTo(-38,65);ctx.stroke();
+    ctx.fillStyle='#252a24';ctx.fillRect(-61,48,25,24);ctx.fillStyle='#777052';ctx.fillRect(-58,51,19,3);ctx.fillStyle='#171b18';ctx.fillRect(-57,57,17,12);ctx.fillStyle='#b3a27a';ctx.fillRect(-50,61,4,3);
+    // Rolled cuff with webbing, stitch marks and a glimpse of a worn undershirt.
+    ctx.fillStyle='#121613';ctx.beginPath();ctx.moveTo(-33,4);ctx.lineTo(-13,10);ctx.lineTo(-23,34);ctx.lineTo(-43,27);ctx.closePath();ctx.fill();ctx.fillStyle='#777057';ctx.beginPath();ctx.moveTo(-38,3);ctx.lineTo(-27,7);ctx.lineTo(-37,31);ctx.lineTo(-48,27);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#b0a17a';ctx.lineWidth=1;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-44+i*3,9+i*2);ctx.lineTo(-41+i*3,10+i*2);ctx.stroke();}
+    // Second, lower support sleeve gives the viewmodel a grounded two-handed hold.
+    ctx.fillStyle=sleeve;ctx.beginPath();ctx.moveTo(-116,101);ctx.lineTo(-100,43);ctx.lineTo(-68,10);ctx.lineTo(-38,22);ctx.lineTo(-42,55);ctx.lineTo(-63,79);ctx.lineTo(-71,112);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8b866f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-99,51);ctx.lineTo(-79,61);ctx.moveTo(-76,77);ctx.lineTo(-70,101);ctx.stroke();
+    ctx.fillStyle='#55513f';ctx.beginPath();ctx.moveTo(-72,91);ctx.lineTo(-59,81);ctx.lineTo(-39,91);ctx.lineTo(-45,112);ctx.lineTo(-68,116);ctx.closePath();ctx.fill();
+    // Weathered service pistol: parkerized slide, worn edges, sights and textured grip.
+    ctx.fillStyle='#20231f';ctx.beginPath();ctx.moveTo(-10,-79);ctx.lineTo(74,-73);ctx.lineTo(72,-30);ctx.lineTo(-18,-31);ctx.closePath();ctx.fill();
+    const metal=ctx.createLinearGradient(0,-78,0,-31);metal.addColorStop(0,'#77796c');metal.addColorStop(.18,'#3b403a');metal.addColorStop(.56,'#252a25');metal.addColorStop(1,'#111512');ctx.fillStyle=metal;ctx.fillRect(-11,-75,77,5);
+    ctx.fillStyle='#111411';ctx.fillRect(45,-85,45,16);ctx.fillStyle='#6c6b5b';ctx.fillRect(3,-68,43,3);ctx.fillStyle='#151815';ctx.beginPath();ctx.moveTo(9,-32);ctx.lineTo(33,-32);ctx.lineTo(31,20);ctx.lineTo(23,26);ctx.lineTo(12,21);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#4b4d43';ctx.fillRect(11,-29,19,40);ctx.fillStyle='#282b26';ctx.fillRect(13,-26,15,32);ctx.strokeStyle='#777361';ctx.lineWidth=1;for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(14,-21+i*6);ctx.lineTo(27,-19+i*6);ctx.stroke();}
+    ctx.fillStyle='#8c8063';ctx.fillRect(5,-57,8,2);ctx.fillRect(58,-67,6,2);ctx.strokeStyle='#151815';ctx.lineWidth=4;ctx.beginPath();ctx.arc(37,-34,11,0,Math.PI);ctx.stroke();ctx.fillStyle='#6f6853';ctx.fillRect(-45,-8,33,5);ctx.fillStyle='#242722';ctx.fillRect(-42,0,9,24);ctx.fillStyle='#b09b6d';ctx.fillRect(-23,11,3,4);
+    // Gloved firing hand around the grip, with exposed fingertips and knuckle seams.
+    ctx.fillStyle='#292d27';ctx.beginPath();ctx.ellipse(17,8,19,13,-.42,0,TAU);ctx.fill();ctx.fillStyle='#6d634e';ctx.beginPath();ctx.moveTo(2,7);ctx.lineTo(9,-1);ctx.lineTo(23,1);ctx.lineTo(30,10);ctx.lineTo(24,18);ctx.lineTo(9,17);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#b49b77';ctx.fillRect(7,15,8,4);ctx.fillRect(17,13,8,4);ctx.strokeStyle='#1b1e19';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(5,5);ctx.lineTo(12,9);ctx.moveTo(14,2);ctx.lineTo(21,6);ctx.stroke();
+    // Chest-rig edge and bundled webbing at the bottom of frame.
+    ctx.fillStyle='#252a23';ctx.beginPath();ctx.moveTo(-151,-34);ctx.lineTo(-119,-67);ctx.lineTo(-82,-50);ctx.lineTo(-88,-11);ctx.lineTo(-149,-4);ctx.closePath();ctx.fill();ctx.fillStyle='#55513e';ctx.fillRect(-136,-45,24,27);ctx.fillRect(-106,-49,17,31);ctx.fillStyle='#171c18';ctx.fillRect(-132,-41,17,4);ctx.fillRect(-103,-45,12,4);ctx.strokeStyle='#988866';ctx.lineWidth=2;ctx.strokeRect(-136,-45,24,27);ctx.strokeRect(-106,-49,17,31);
+    ctx.restore();
     if(player.muzzle>0){const flash=ctx.createRadialGradient(x+68,y-87,2,x+68,y-87,62);flash.addColorStop(0,'#fff6c9');flash.addColorStop(.15,'#ffb83c');flash.addColorStop(1,'#e9451500');ctx.fillStyle=flash;ctx.fillRect(x+5,y-150,130,130);ctx.fillStyle='#fff0c8';ctx.beginPath();ctx.moveTo(x+66,y-83);ctx.lineTo(x+58,y-111);ctx.lineTo(x+74,y-96);ctx.lineTo(x+85,y-120);ctx.lineTo(x+83,y-87);ctx.lineTo(x+104,y-98);ctx.lineTo(x+88,y-77);ctx.closePath();ctx.fill();}
   }
   function loop(now){const dt=Math.min(.05,(now-lastTime)/1000||0);lastTime=now;update(dt);drawWorld();requestAnimationFrame(loop);}
