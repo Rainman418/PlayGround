@@ -6,10 +6,10 @@
   canvas.width = W; canvas.height = H;
   const ui = Object.fromEntries(['intro','hud','crosshair','pauseScreen','downScreen','startBtn','resumeBtn','restartBtn','wave','waveSub','waveProgress','health','healthBars','mag','reserve','score','hitmarker','notice','damageFlash','interaction','reloadBtn','finalStats','footnote','touchControls'].map(id => [id, document.getElementById(id)]));
   const mapRows = [
-    '####################', '#........#.........#', '#..##....#...##....#', '#...........#......#', '#..#...............#',
-    '#..#..##...##...#..#', '#.....#.....#.......#', '#.....#.............#', '#..........##.......#', '#....##.............#',
+    '#####################', '#........#..........#', '#..##....#...##.....#', '#...........#.......#', '#..#................#',
+    '#..#..##...##...#...#', '#.....#.....#.......#', '#.....#.............#', '#..........##.......#', '#....##.............#',
     '#.............#.....#', '#.............#.....#', '#..##.....#.........#', '#........#...##.....#', '#........#..........#',
-    '#..#...........##...#', '#.............#.....#', '#.................#.#', '####################'
+    '#..#...........##...#', '#.............#.....#', '#.................#.#', '#####################'
   ];
   const MAP = mapRows.map(row => row.split(''));
   const MW = MAP[0].length, MH = MAP.length;
@@ -17,6 +17,7 @@
   const player = {x:9.55,y:15.15,dir:0,health:100,ammo:8,reserve:64,score:0,walk:0,recoil:0,muzzle:0,damage:0,shootCD:0,reload:0,attackCD:0,sprint:false};
   let state='intro', wave=1, spawned=0, killed=0, waveTotal=0, spawnTimer=0, transition=0, enemies=[], keys={}, pointer={locked:false}, firing=false, reloading=false, meleeTimer=0, frame=0, lastTime=0, gamepads=new Map(), lookTouch=null, moveTouch=null, touchFire=false, touchRun=false, hitTimeout;
   const FOV=.66, planeScale=Math.tan(FOV/2), zBuffer=new Float32Array(W), TAU=Math.PI*2;
+  const ZOMBIE_NEIGHBORS=[[1,0],[-1,0],[0,1],[0,-1]];
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const normAngle=a=>{while(a>Math.PI)a-=TAU;while(a< -Math.PI)a+=TAU;return a;};
   const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
@@ -55,7 +56,10 @@
   function showHit(){ui.hitmarker.classList.remove('show');void ui.hitmarker.offsetWidth;ui.hitmarker.classList.add('show');}
   function shoot(){if(state!=='playing'||player.shootCD>0||player.reload>0)return;if(player.ammo<=0){showNotice('EMPTY — PRESS R TO RELOAD',800);player.shootCD=.28;return;}player.ammo--;player.shootCD=.27;player.recoil=1;player.muzzle=.07;let target=null,nearest=Infinity;const wall=zBuffer[W>>1];for(const z of enemies){if(z.dead)continue;const dx=z.x-player.x,dy=z.y-player.y,d=Math.hypot(dx,dy),angle=Math.abs(normAngle(Math.atan2(dy,dx)-player.dir));if(angle<.09&&d<nearest&&d<wall+.3){nearest=d;target=z;}}
     if(target){const head=Math.abs(normAngle(Math.atan2(target.y-player.y,target.x-player.x)-player.dir))<.025;damageEnemy(target,head?100:52);if(head)showNotice('HEADSHOT',700);}if(player.ammo===0&&player.reserve>0)showNotice('LAST ROUND',600);updateHUD();}
-  const ammoCache={x:10.1,y:14.25};let aimHeld=false, padFire=false;
+  const ammoCache={x:10.1,y:14.25};
+  const zombieObstacles=[{x:ammoCache.x,y:ammoCache.y,r:.62}];
+  const zombieRadius=.22,ZOMBIE_GRAVITY=18;
+  let aimHeld=false, padFire=false;
   function interact(){if(state!=='playing')return;const d=Math.hypot(player.x-ammoCache.x,player.y-ammoCache.y);if(d<2.1){if(player.score>=250&&player.reserve<100){player.score-=250;player.reserve=Math.min(100,player.reserve+32);showNotice('FIELD AMMO ACQUIRED  −250',1300);updateHUD();}else showNotice(player.reserve>=100?'AMMO POUCH FULL':'NEED 250 SALVAGE',850);}else showNotice('NO SUPPLIES IN REACH',700);}
   window.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)interact();});
   const touchButtons=[...document.querySelectorAll('[data-touch]')];
@@ -83,6 +87,59 @@
   }
   function canMove(x,y,r=.2){return !solid(x-r,y-r)&&!solid(x+r,y-r)&&!solid(x-r,y+r)&&!solid(x+r,y+r);}
   function moveEntity(entity,dx,dy,r=.2){if(canMove(entity.x+dx,entity.y,r))entity.x+=dx;if(canMove(entity.x,entity.y+dy,r))entity.y+=dy;}
+  function zombiePositionOpen(x,y,r=zombieRadius){
+    if(!canMove(x,y,r))return false;
+    return zombieObstacles.every(o=>Math.hypot(x-o.x,y-o.y)>=o.r+r);
+  }
+  function zombieTileOpen(tx,ty){
+    if(tx<0||ty<0||tx>=MW||ty>=MH||MAP[ty][tx]==='#')return false;
+    return zombiePositionOpen(tx+.5,ty+.5);
+  }
+  function buildZombieFlowField(targetX,targetY){
+    const distance=new Int16Array(MW*MH);distance.fill(-1);
+    let tx=clamp(Math.floor(targetX),0,MW-1),ty=clamp(Math.floor(targetY),0,MH-1);
+    if(!zombieTileOpen(tx,ty)){
+      let nearest=Infinity;
+      for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(zombieTileOpen(x,y)){
+        const d=(x+.5-targetX)**2+(y+.5-targetY)**2;if(d<nearest){nearest=d;tx=x;ty=y;}
+      }
+    }
+    const start=ty*MW+tx;
+    const queue=new Int16Array(MW*MH);let head=0,tail=0;distance[start]=0;queue[tail++]=start;
+    while(head<tail){const cell=queue[head++],x=cell%MW,y=(cell/MW)|0;
+      for(const [dx,dy] of ZOMBIE_NEIGHBORS){const nx=x+dx,ny=y+dy;
+        if(!zombieTileOpen(nx,ny))continue;const next=ny*MW+nx;if(distance[next]!==-1)continue;
+        distance[next]=distance[cell]+1;queue[tail++]=next;
+      }
+    }
+    return distance;
+  }
+  function zombieWaypoint(z,flow){
+    const tx=Math.floor(z.x),ty=Math.floor(z.y);
+    if(tx>=0&&ty>=0&&tx<MW&&ty<MH){
+      const current=flow[ty*MW+tx];let best=current,waypoint=null;
+      for(const [dx,dy] of ZOMBIE_NEIGHBORS){const nx=tx+dx,ny=ty+dy;
+        if(nx<0||ny<0||nx>=MW||ny>=MH)continue;const next=flow[ny*MW+nx];
+        if(next>=0&&(best<0||next<best)){best=next;waypoint={x:nx+.5,y:ny+.5};}
+      }
+      if(waypoint)return waypoint;
+      if(current===0)return {x:player.x,y:player.y};
+    }
+    return null;
+  }
+  function moveZombie(z,targetX,targetY,dt){
+    const dx=targetX-z.x,dy=targetY-z.y,d=Math.hypot(dx,dy);if(d<.04)return;
+    const speed=.72+wave*.018,step=Math.min(d,speed*dt),vx=dx/d*step,vy=dy/d*step;
+    const nextX=z.x+vx,nextY=z.y+vy;
+    if(zombiePositionOpen(nextX,nextY)){z.x=nextX;z.y=nextY;return;}
+    const xFirst=Math.abs(vx)>=Math.abs(vy);
+    const moves=xFirst?[[vx,0],[0,vy]]:[[0,vy],[vx,0]];
+    for(const [mx,my] of moves)if(zombiePositionOpen(z.x+mx,z.y+my)){z.x+=mx;z.y+=my;}
+  }
+  function settleZombie(z,dt){
+    if(z.height>0||z.verticalVelocity>0){z.verticalVelocity-=ZOMBIE_GRAVITY*dt;z.height=Math.max(0,z.height+z.verticalVelocity*dt);}
+    if(z.height===0)z.verticalVelocity=0;
+  }
   function update(dt){
     frame++;pollGamepad(dt);if(state!=='playing')return;
     player.shootCD=Math.max(0,player.shootCD-dt);player.muzzle=Math.max(0,player.muzzle-dt);player.recoil=Math.max(0,player.recoil-dt*3.8);player.damage=Math.max(0,player.damage-dt*1.6);player.attackCD=Math.max(0,player.attackCD-dt);meleeTimer=Math.max(0,meleeTimer-dt);
@@ -94,14 +151,32 @@
     aimHeld=player.padAim||!!keys.Mouse2;const fire=firing||touchFire||padFire;if(fire&&player.shootCD<=0)shoot();
     if(player.reload>0){player.reload-=dt;if(player.reload<=0){const load=Math.min(8-player.ammo,player.reserve);player.ammo+=load;player.reserve-=load;reloading=false;updateHUD();showNotice('RELOADED',650);}}
     const cacheDistance=Math.hypot(player.x-ammoCache.x,player.y-ammoCache.y);if(cacheDistance<2.1){ui.interaction.hidden=false;ui.interaction.innerHTML='<span>PRESS <b>E</b></span> FIELD AMMO CACHE <strong>250 SALVAGE · +32 ROUNDS</strong>';}else ui.interaction.hidden=true;
-    if(spawned<waveTotal){spawnTimer-=dt;if(spawnTimer<=0){spawnZombie();spawned++;spawnTimer=Math.max(.55,1.9-wave*.07);}}
+    const zombieFlow=buildZombieFlowField(player.x,player.y);
+    if(spawned<waveTotal){spawnTimer-=dt;if(spawnTimer<=0){if(spawnZombie(zombieFlow)){spawned++;spawnTimer=Math.max(.55,1.9-wave*.07);}else spawnTimer=.35;}}
     if(transition>0){transition-=dt;if(transition<=0){wave++;killed=0;spawned=0;waveTotal=5+wave*2;spawnTimer=1.5;showNotice(`NIGHT ${String(wave).padStart(2,'0')} — THEY'RE LEARNING`,2300);updateHUD();}}
-    for(const z of enemies){if(z.dead){z.fade-=dt;continue;}z.phase+=dt*7;z.flash=Math.max(0,z.flash-dt);const dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy),nx=dx/(d||1),ny=dy/(d||1);if(d>.72){const vx=nx*dt*(.72+wave*.018),vy=ny*dt*(.72+wave*.018);if(!solid(z.x+vx,z.y+vy)){z.x+=vx;z.y+=vy;}else if(!solid(z.x+vx,z.y))z.x+=vx;else if(!solid(z.x,z.y+vy))z.y+=vy;else{const s=ny*dt*.7,c=nx*dt*.7;if(!solid(z.x+s,z.y))z.x+=s;if(!solid(z.x,z.y-c))z.y-=c;}}
+    for(const z of enemies){if(z.dead){z.fade-=dt;continue;}z.phase+=dt*7;z.flash=Math.max(0,z.flash-dt);settleZombie(z,dt);const dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy);if(d>.72){const waypoint=zombieWaypoint(z,zombieFlow);if(waypoint)moveZombie(z,waypoint.x,waypoint.y,dt);}
       if(d<.88&&z.attack<=0){z.attack=.9;player.health=Math.max(0,player.health-17);player.damage=1;ui.damageFlash.style.opacity='.72';setTimeout(()=>ui.damageFlash.style.opacity='0',180);showNotice('YOU ARE TAKING DAMAGE',600);updateHUD();if(player.health<=0){gameOver();break;}}z.attack=Math.max(0,z.attack-dt);
     }
     enemies=enemies.filter(z=>!z.dead||z.fade>0);
   }
-  function spawnZombie(){const spots=[[1.5,1.5],[17.5,1.5],[2.5,16.5],[16.5,16.5],[6.5,2.5],[14.5,3.5],[2.5,9.5],[17.5,10.5],[5.5,17.2],[13.5,16.5]];let choices=spots.filter(p=>Math.hypot(p[0]-player.x,p[1]-player.y)>6&&!solid(p[0],p[1]));if(!choices.length)choices=spots.filter(p=>!solid(p[0],p[1]));const p=choices[(Math.random()*choices.length)|0];enemies.push({x:p[0],y:p[1],hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random()});}
+  function spawnZombie(flow){
+    const preferred=[[1.5,1.5],[17.5,1.5],[2.5,16.5],[16.5,16.5],[6.5,2.5],[14.5,3.5],[2.5,9.5],[17.5,10.5],[5.5,17.2],[13.5,16.5]];
+    const allOpen=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)allOpen.push([x+.5,y+.5]);
+    const valid=(p,minDistance)=>{
+      const x=p[0],y=p[1],tx=Math.floor(x),ty=Math.floor(y);
+      if(tx<0||ty<0||tx>=MW||ty>=MH||flow[ty*MW+tx]<0||!zombiePositionOpen(x,y))return false;
+      if(Math.hypot(x-player.x,y-player.y)<minDistance)return false;
+      return enemies.every(z=>z.dead||Math.hypot(x-z.x,y-z.y)>=zombieRadius*2+.1);
+    };
+    let choices=preferred.filter(p=>valid(p,6));
+    if(!choices.length)choices=allOpen.filter(p=>valid(p,6));
+    if(!choices.length)choices=allOpen.filter(p=>valid(p,3.5));
+    if(!choices.length)choices=allOpen.filter(p=>valid(p,0));
+    if(!choices.length)return false;
+    const p=choices[(Math.random()*choices.length)|0];
+    enemies.push({x:p[0],y:p[1],height:0,verticalVelocity:0,hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random()});
+    return true;
+  }
   function drawWorld(){
     const sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#111310');sky.addColorStop(.63,'#302f28');sky.addColorStop(1,'#595246');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
     // Old concrete ceiling, with distant sodium light and timber crossbeams.
