@@ -438,7 +438,7 @@ const ui={
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
  chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle')
 };
-const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
+const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
 const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
 let activeCharacterIndex=0;
 const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
@@ -559,7 +559,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyC')combatState.blockHeld=false;setInputMode('keyboard')});
 
 // Unified keyboard, touch, and standard HTML5 Gamepad API input layer.
-const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,leftStick:{lx:0,ly:0},touchOverride:false,blockHeld:false};
+const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,lastActivityNotice:0,leftStick:{lx:0,ly:0},touchOverride:false,blockHeld:false};
 
 // Standard gamepad axes and D-pad values must never be allowed to become page
 // scrolling/focus navigation.  This listener is intentionally passive and
@@ -617,9 +617,9 @@ function setInputMode(mode){
       controlsHint.innerHTML=`<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>${labels[7]}</span> ATTACK <i>·</i> <span>${labels[0]}</span> JUMP <i>·</i> <span>${labels[1]}</span> DODGE <i>·</i> <span>${labels[8]}</span> PAUSE`;
     }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>F</span> ATTACK <i>·</i> <span>SPACE</span> JUMP';
   }
-  if(mobileControls)mobileControls.classList.toggle('controller-hidden',!gamepadState.touchOverride&&(mode==='playstation'||mode==='xbox'||mode==='generic'));
+  if(mobileControls)mobileControls.classList.remove('controller-hidden');
 }
-function connectedMessage(type){return type==='playstation'?'PlayStation Controller Connected':type==='xbox'?'Xbox Controller Connected':'Game Controller Connected'}
+function connectedMessage(){return 'Controller Connected'}
 window.addEventListener('gamepadconnected',event=>{
   gamepadState.active=event.gamepad.index;
   const type=detectControllerType(event.gamepad);setInputMode(type);
@@ -818,7 +818,7 @@ ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(button=>butto
 }));
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',finishCinematic);
-ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=Math.PI;showToast('The island is answering')});
+ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering')});
 ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
@@ -838,10 +838,16 @@ function getNearestAimTarget(){
 }
 
 function updateGamepad(dt){
-  const pad=refreshGamepads();if(!pad)return;
+  const pad=refreshGamepads();
+  if(!pad){gamepadState.leftStick={lx:0,ly:0};return}
   const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
-  const dead=(value,threshold=.15)=>Math.abs(value)<threshold?0:value;
+  const dead=(value,threshold=.2)=>Math.abs(value)<threshold?0:value;
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
+  const stickActivity=[lx,ly,rx,ry].some(value=>dead(value)!==0);
+  const buttonActivity=pad.buttons.some(button=>button&&((button.value||0)>.2||button.pressed));
+  if((stickActivity||buttonActivity)&&(!gamepadState.lastActivityNotice||now-gamepadState.lastActivityNotice>=1000)){
+    showControllerBanner('Controller Connected');gamepadState.lastActivityNotice=now;
+  }
   const titleVisible=!ui.title.classList.contains('hidden');
   const arrivalVisible=!ui.arrival.classList.contains('hidden');
   const completeVisible=!ui.complete.classList.contains('hidden');
@@ -942,7 +948,7 @@ function updateGamepad(dt){
 
   if(pressed(9)&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic)togglePause();
   for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
-  gamepadState.leftStick={lx:dead(lx),ly:gamepadSprint?Math.max(dead(ly),-.82):dead(ly)};
+  gamepadState.leftStick={lx:dead(lx),ly:dead(ly)};
   gamepadState.blockHeld=combatState.blockHeld;
 }
 
@@ -953,7 +959,7 @@ function updateMovement(dt){
  const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-touchMove.y-padMove.ly;
  const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+touchMove.x+padMove.lx;
  if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
- const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||(Math.abs(padMove.ly)>.82))?9.2:5.2;
+ const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||gamepadSprint||(Math.abs(padMove.ly)>.82))?9.2:5.2;
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
  const length=Math.hypot(dx,dz)||1,active=activeCharacter();
  active.root.position.x+=dx/length*speed*dt;active.root.position.z+=dz/length*speed*dt;
@@ -970,7 +976,7 @@ function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinemati
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
- state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=Math.PI;
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
 }
