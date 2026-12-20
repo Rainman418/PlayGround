@@ -871,10 +871,10 @@ function getNearestAimTarget(){
 function updateGamepad(dt){
   const pad=refreshGamepads();
   if(!pad){gamepadState.leftStick={lx:0,ly:0};return}
-  const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
-  const dead=(value,threshold=.2)=>Math.abs(value)<threshold?0:value;
+  const dead=(value,threshold=.2)=>Number.isFinite(value)&&Math.abs(value)>threshold?value:0;
+  const lx=dead(pad.axes?.[0]??0),ly=dead(pad.axes?.[1]??0),rx=dead(pad.axes?.[2]??0),ry=dead(pad.axes?.[3]??0);
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
-  const stickActivity=[lx,ly,rx,ry].some(value=>dead(value)!==0);
+  const stickActivity=[lx,ly,rx,ry].some(value=>value!==0);
   const buttonActivity=pad.buttons.some(button=>button&&((button.value||0)>.2||button.pressed));
   if((stickActivity||buttonActivity)&&(!gamepadState.lastActivityNotice||now-gamepadState.lastActivityNotice>=1000)){
     showControllerBanner('Controller Connected');gamepadState.lastActivityNotice=now;
