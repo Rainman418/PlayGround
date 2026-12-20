@@ -823,23 +823,44 @@ ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePorta
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
 let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractUntil=0,menuNavUntil=0;
+let gamepadSprint=false,gamepadLockTarget=null;
+
+function getNearestAimTarget(){
+  const candidates=[...daylightWildlife,...pondWildlife,...reptileWildlife].filter(w=>w?.mesh?.position);
+  const origin=activeCharacter().root.position;
+  let nearest=null,best=Infinity;
+  for(const candidate of candidates){
+    if(!candidate.mesh.visible)return;
+    const distance=candidate.mesh.position.distanceTo(origin);
+    if(distance<best){best=distance;nearest=candidate.mesh}
+  }
+  return best<18?nearest:null;
+}
+
 function updateGamepad(dt){
   const pad=refreshGamepads();if(!pad)return;
   const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
   const dead=(value,threshold=.15)=>Math.abs(value)<threshold?0:value;
-  if(Math.abs(dead(rx))>.15)state.yaw+=dead(rx)*dt*2.1;
-  if(Math.abs(dead(ry))>.15)state.pitch=clamp(state.pitch+dead(ry)*dt*.9,-.72,.28);
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
-
-  // Standard mapping: 0 South, 1 East, 2 West, 3 North, 4/5 bumpers,
-  // 6/7 triggers, 9 Start/Menu/Options, 12-15 D-pad.
   const titleVisible=!ui.title.classList.contains('hidden');
   const arrivalVisible=!ui.arrival.classList.contains('hidden');
   const completeVisible=!ui.complete.classList.contains('hidden');
 
+  if(!state.paused&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic){
+    const rsX=dead(rx),rsY=dead(ry);
+    if(gamepadLockTarget){
+      const origin=activeCharacter().root.position,target=gamepadLockTarget.position;
+      const wantedYaw=Math.atan2(target.x-origin.x,target.z-origin.z);
+      state.yaw=damp(state.yaw,wantedYaw,5,dt);
+      if(target.distanceTo(origin)>18)gamepadLockTarget=null;
+    }else{
+      if(Math.abs(rsX)>.08)state.yaw-=rsX*dt*2.35;
+      if(Math.abs(rsY)>.08)state.pitch=clamp(state.pitch-rsY*dt*.95,-.72,.28);
+    }
+  }
+
   if(state.paused){
     if(pressed(0)||pressed(9))togglePause();
-    if(pressed(1))togglePause();
   }else if(titleVisible||arrivalVisible||completeVisible){
     if(pressed(0)){
       if(titleVisible)ui.start.click();
@@ -851,28 +872,22 @@ function updateGamepad(dt){
   }
 
   const activeScreen=state.paused?ui.pause:titleVisible?ui.title:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
-  if(activeScreen){
-    const vertical=(pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0);
-    const horizontal=(pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0);
-    if(now>menuNavUntil&&(pressed(12)||pressed(13)||pressed(14)||pressed(15))){
-      menuNavUntil=now+220;
-      const buttons=[...activeScreen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
-      if(buttons.length){
-        const active=document.activeElement;
-        buttons.forEach(b=>b.classList.remove('controller-focus'));
-        let index=buttons.indexOf(active);
-        if(index<0)index=vertical>0||horizontal>0?0:buttons.length-1;
-        else if(vertical!==0)index=(index+(vertical>0?1:-1)+buttons.length)%buttons.length;
-        else index=(index+(horizontal>0?1:-1)+buttons.length)%buttons.length;
-        buttons[index].focus({preventScroll:true});buttons[index].classList.add('controller-focus');
-      }
+  if(activeScreen&&now>menuNavUntil&&(pressed(12)||pressed(13)||pressed(14)||pressed(15))){
+    menuNavUntil=now+220;
+    const buttons=[...activeScreen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
+    if(buttons.length){
+      const active=document.activeElement;buttons.forEach(b=>b.classList.remove('controller-focus'));
+      let index=buttons.indexOf(active);if(index<0)index=0;
+      else if(pressed(12)||pressed(14))index=(index-1+buttons.length)%buttons.length;
+      else index=(index+1)%buttons.length;
+      buttons[index].focus({preventScroll:true});buttons[index].classList.add('controller-focus');
     }
   }
 
   if(!state.paused&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic){
     const modifierHeld=(pad.buttons[4]?.value||0)>.18;
-    if(modifierHeld)ui.spellOverlay?.classList.add('visible');
-    else ui.spellOverlay?.classList.remove('visible');
+    ui.spellOverlay?.classList.toggle('visible',modifierHeld);
+
     if(modifierHeld){
       if(pressed(0))castQuickSpell(0);
       if(pressed(1))castQuickSpell(1);
@@ -884,19 +899,51 @@ function updateGamepad(dt){
       if(pressed(2))performInteract();
       if(pressed(3))toggleAimMode();
     }
-    if((pad.buttons[7]?.value||0)>.18){attackHeld=true;performAttack()}else attackHeld=false;
-    gamepadState.blockHeld=(pad.buttons[6]?.value||0)>.18;
-    combatState.blockHeld=gamepadState.blockHeld;
-    if(pressed(5))cycleWeapon(1);
+
+    if(pressed(10))gamepadSprint=!gamepadSprint;
+    if(pressed(11)){
+      gamepadLockTarget=gamepadLockTarget?null:getNearestAimTarget();
+      showToast(gamepadLockTarget?'Nearest target locked':'No nearby target');
+    }
     if(pressed(12))reloadWeapon();
     if(pressed(13))healPlayer();
-    if(pressed(14))useAbility(1);
-    if(pressed(15))useAbility(2);
-    ui.aimReticle?.classList.toggle('hidden',!combatState.aiming);
+    if(pressed(14))cycleWeapon(-1);
+    if(pressed(15))cycleWeapon(1);
+
+    const l2=(pad.buttons[6]?.value||0)>.18,r2=(pad.buttons[7]?.value||0)>.18;
+    combatState.blockHeld=false;
+
+    if(combatState.weaponIndex===0){
+      combatState.aiming=l2;
+      camera.fov=damp(camera.fov,l2?38:54,9,dt);camera.updateProjectionMatrix();
+      ui.aimReticle?.classList.toggle('hidden',!combatState.aiming);
+      if(r2){attackHeld=true;performAttack()}else attackHeld=false;
+      if(pressed(5)){
+        const active=activeCharacter();active.rig.rotation.z=.16;
+        setTimeout(()=>active.rig.rotation.z=0,220);showToast('Grenade gadget deployed');
+      }
+    }else if(combatState.weaponIndex===1){
+      if(l2){combatState.blockHeld=true;gamepadState.blockHeld=true}
+      else{combatState.blockHeld=false;gamepadState.blockHeld=false}
+      if(r2){attackHeld=true;performAttack()}else attackHeld=false;
+      if(pressed(5)){
+        const active=activeCharacter();const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw);
+        active.root.position.x+=-sin*2.2;active.root.position.z+=-cos*2.2;syncActiveCharacterPosition();
+        performAttack();showToast('Sword dash strike');
+      }
+    }else{
+      if(l2){combatState.blockHeld=true;gamepadState.blockHeld=true;showToast('Staff barrier raised')}
+      else{combatState.blockHeld=false;gamepadState.blockHeld=false}
+      if(r2){attackHeld=true;performAttack()}else attackHeld=false;
+      if(pressed(5)){castQuickSpell(3);showToast('Staff utility spell')}
+    }
+
   }
+
   if(pressed(9)&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic)togglePause();
   for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
-  gamepadState.leftStick={lx:dead(lx),ly:dead(ly)};
+  gamepadState.leftStick={lx:dead(lx),ly:gamepadSprint?Math.max(dead(ly),-.82):dead(ly)};
+  gamepadState.blockHeld=combatState.blockHeld;
 }
 
 function updateMovement(dt){
