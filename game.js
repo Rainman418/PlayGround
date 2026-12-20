@@ -3,14 +3,26 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.7));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const pmremGenerator=new THREE.PMREMGenerator(renderer);
+pmremGenerator.compileEquirectangularShader();
+const envScene=new THREE.Scene();
+envScene.background=new THREE.Color('#a9b5a4');
+const envRoom=new THREE.Mesh(new THREE.IcosahedronGeometry(18,2),new THREE.MeshBasicMaterial({color:'#73856f',side:THREE.BackSide}));
+envRoom.scale.set(1,1.35,1);envScene.add(envRoom);
+const envKey=new THREE.PointLight('#ffe3b2',900,0,2);envKey.position.set(-7,12,8);envScene.add(envKey);
+const envFill=new THREE.PointLight('#83cdb3',500,0,2);envFill.position.set(8,3,-10);envScene.add(envFill);
+const envMap=pmremGenerator.fromScene(envScene,.04).texture;
+scene.environment=envMap;
+pmremGenerator.dispose();
+envScene.traverse(object=>{if(object.isMesh){object.geometry.dispose();object.material.dispose()}});
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -19,16 +31,41 @@ const damp=(a,b,k,dt)=>THREE.MathUtils.damp(a,b,k,dt);
 const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}};
 const rand=random(72191);
 const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+const physicalMat=(color,roughness=.25,metalness=.85,extra={})=>new THREE.MeshPhysicalMaterial({color,roughness,metalness,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:1.3,...extra});
+function makeSurfaceMaps(seed=4817,size=128){
+  const values=new Float32Array(size*size),state=random(seed);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const wave=Math.sin(x*.19+Math.sin(y*.08)*2.1)*.28+Math.cos(y*.14+x*.035)*.22;
+    values[y*size+x]=clamp(.5+wave+(state()-.5)*.24,0,1);
+  }
+  const colorData=new Uint8Array(size*size*4),normalData=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=y*size+x,l=values[y*size+(x+size-1)%size],r=values[y*size+(x+1)%size],u=values[((y+size-1)%size)*size+x],d=values[((y+1)%size)*size+x];
+    const nx=(l-r)*1.8,ny=(u-d)*1.8,nz=1,len=Math.hypot(nx,ny,nz),o=i*4;
+    colorData[o]=colorData[o+1]=colorData[o+2]=Math.round(155+values[i]*90);colorData[o+3]=255;
+    normalData[o]=Math.round((nx/len*.5+.5)*255);normalData[o+1]=Math.round((ny/len*.5+.5)*255);normalData[o+2]=Math.round((nz/len*.5+.5)*255);normalData[o+3]=255;
+  }
+  const texture=(data)=>{const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t};
+  return {roughnessMap:texture(colorData),normalMap:texture(normalData)};
+}
+const surfaceMaps=makeSurfaceMaps();
+const maxAnisotropy=renderer.capabilities.getMaxAnisotropy();
+for(const texture of Object.values(surfaceMaps))texture.anisotropy=maxAnisotropy;
+const barkMaps=makeSurfaceMaps(19421,128);barkMaps.roughnessMap.anisotropy=barkMaps.normalMap.anisotropy=maxAnisotropy;
 const materials={
-  bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
+  bark:mat('#392b24',.82,0,{normalMap:barkMaps.normalMap,roughnessMap:barkMaps.roughnessMap}), barkLight:mat('#554034',.78,0,{normalMap:barkMaps.normalMap,roughnessMap:barkMaps.roughnessMap}), barkDeep:mat('#251d18',.88,0,{normalMap:barkMaps.normalMap}), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:physicalMat('#77e8df',.25,.08,{emissive:'#55bfc8',emissiveIntensity:.9}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:physicalMat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55,transmission:.12,transparent:true,opacity:.92}), lilac:physicalMat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2,transmission:.08,transparent:true,opacity:.92}), gold:physicalMat('#e4cc8b',.25,.85,{emissive:'#9d7130',emissiveIntensity:.3})
 };
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;scene.add(sun);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.0005;scene.add(sun);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
-const groundMat=mat('#334338');
+scene.environmentIntensity=1.3;
+const groundMat=mat('#334338',.45,0,{...surfaceMaps});
+const pathSurfaceMaps=makeSurfaceMaps(9281,128);
+pathSurfaceMaps.roughnessMap.anisotropy=pathSurfaceMaps.normalMap.anisotropy=maxAnisotropy;
+const pathMat=mat('#756a50',.82,0,{...pathSurfaceMaps});
 const forestGround=new THREE.Mesh(new THREE.PlaneGeometry(200,200),groundMat);forestGround.rotation.x=-Math.PI/2;forestGround.position.y=-.12;forestGround.receiveShadow=true;forest.add(forestGround);
 const makeMesh=(geo,material,parent=forest)=>{const m=new THREE.Mesh(geo,material);parent.add(m);return m};
 const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;return o};
@@ -37,7 +74,7 @@ const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;ret
 const pathPoints=[V(0,-.045,54),V(-3,-.04,38),V(-1,-.04,24),V(-5,-.04,12),V(1,-.04,3),V(5,-.04,-8),V(1,-.04,-19),V(0,-.04,-29),V(-2,-.04,-43),V(0,-.04,-58),V(3,-.04,-72)];
 const pathCurve=new THREE.CatmullRomCurve3(pathPoints);
 const pathGeo=new THREE.TubeGeometry(pathCurve,150,2.85,10,false);
-const path=makeMesh(pathGeo,mat('#756a50',1));path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;
+const path=makeMesh(pathGeo,pathMat);path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;
 // Gravel, pebbles, rough soil and moss lie along the trail rather than in the camera/world story path.
 for(let i=0;i<230;i++){
   const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.tangentX===undefined?tangent.x:tangent.x).normalize();
@@ -520,7 +557,7 @@ for(let i=0;i<12;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,4+
 const pondWildlife=[];
 const pondSpecs=[{x:-8,z:-2,r:4.2},{x:-10,z:-36,r:3.7},{x:14,z:-18,r:4.0},{x:16,z:18,r:3.5}];
 for(const pond of pondSpecs){
- const pondMesh=makeMesh(new THREE.CircleGeometry(pond.r,32),new THREE.MeshStandardMaterial({color:'#355e61',roughness:.22,metalness:.12,transparent:true,opacity:.66,depthWrite:false}),forest);
+ const pondMesh=makeMesh(new THREE.CircleGeometry(pond.r,32),new THREE.MeshPhysicalMaterial({color:'#355e61',roughness:.12,metalness:.12,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:1.3,emissive:'#123d43',emissiveIntensity:.12,transparent:true,opacity:.76,depthWrite:false}),forest);
  pondMesh.position.set(pond.x,.018,pond.z);pondMesh.rotation.x=-Math.PI/2;pondMesh.receiveShadow=true;
  for(let i=0;i<7;i++){const rock=makeMesh(new THREE.DodecahedronGeometry(.18+rand()*.32,0),materials.stone,forest);rock.position.set(pond.x+(rand()-.5)*pond.r*1.7,.14,pond.z+(rand()-.5)*pond.r*1.7);rock.scale.y=.55;rock.rotation.set(rand(),rand()*6,rand())}
  for(let i=0;i<5;i++){const lily=makeMesh(new THREE.CircleGeometry(.22+rand()*.18,12),mat('#557a45',.82),forest);lily.position.set(pond.x+(rand()-.5)*pond.r*1.35,.055,pond.z+(rand()-.5)*pond.r*1.35);lily.rotation.x=-Math.PI/2;lily.rotation.z=rand()*6;pondWildlife.push({type:'lily',mesh:lily,base:lily.position.clone(),phase:rand()*5,speed:.2+rand()*.2})}
@@ -1092,7 +1129,7 @@ function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
  const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobile?1.25:1.7));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.setSize(width,height,false);
  camera.aspect=width/height;
  const landscape=width>=height;
