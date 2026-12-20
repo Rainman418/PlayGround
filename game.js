@@ -210,7 +210,11 @@ const ui={
 };
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0,paused:false};
 const player=new THREE.Object3D();player.position.set(0,0,20);scene.add(player);
-party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI});
+let activeCharacterIndex=0;
+const abilities={1:{cooldownUntil:0,duration:8},2:{cooldownUntil:0,duration:12}};
+const activeCharacter=()=>party[activeCharacterIndex];
+function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
+party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
 window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
 window.addEventListener('keyup',e=>{keys[e.code]=false;setInputMode('keyboard')});
@@ -323,19 +327,59 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic||e.pointerType==='touch')return;state.yaw-=e.clientX-lastX*.004;state.pitch=clamp(state.pitch-(e.clientY-lastY)*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
 canvas.addEventListener('pointerup',()=>{dragging=false});
 
-// Touch action buttons map to the same lightweight in-game feedback used by controllers.
+// Shared touch/gamepad actions bind to the selected character and camera rig.
+let attackHeld=false,attackRepeatUntil=0,interactHeld=false,interactRepeatUntil=0;
+function switchCharacter(){
+  activeCharacterIndex=(activeCharacterIndex+1)%party.length;
+  party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===activeCharacterIndex);c.root.rotation.y=state.yaw});
+  syncActiveCharacterPosition();
+  const name=activeCharacter().name;
+  const switchName=document.querySelector('#switch-character-name');if(switchName)switchName.textContent=name;
+  showToast(`${name} is active`);
+}
+function performInteract(){
+  if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
+  else showToast('Nothing to interact with here');
+}
+function useAbility(slot){
+  const ability=abilities[slot],now=performance.now();
+  if(now<ability.cooldownUntil)return;
+  ability.cooldownUntil=now+ability.duration*1000;
+  const active=activeCharacter();
+  active.rig.position.y=.3;
+  setTimeout(()=>{active.rig.position.y=0},220);
+  showToast(`${active.name} · Ability ${slot}`);
+}
+function performAttack(){
+  const now=performance.now();if(now<attackRepeatUntil)return;
+  attackRepeatUntil=now+220;const active=activeCharacter();
+  active.arms[0].rotation.x=-1.15;active.arms[1].rotation.x=-.75;
+  setTimeout(()=>{active.arms[0].rotation.x=0;active.arms[1].rotation.x=0},180);
+  showToast(`${active.name} attacks`);
+}
+function performDodge(){
+  const active=activeCharacter(),sin=Math.sin(state.yaw),cos=Math.cos(state.yaw);
+  active.root.position.x+=-sin*1.1;active.root.position.z+=-cos*1.1;syncActiveCharacterPosition();
+  active.rig.position.y=.18;setTimeout(()=>{active.rig.position.y=0},240);
+  showToast('Jump / Dodge');
+}
+function performAction(action){
+  if(action==='attack')performAttack();
+  else if(action==='dodge')performDodge();
+  else if(action==='interact')performInteract();
+  else if(action==='ability1')useAbility(1);
+  else if(action==='ability2')useAbility(2);
+  else if(action==='switch')switchCharacter();
+}
 for(const button of document.querySelectorAll('[data-touch]')){
   button.addEventListener('pointerdown',e=>{
     e.preventDefault();e.stopPropagation();setTouchControlsVisible(true);
-    const action=button.dataset.touch;
-    if(action==='fire')showToast('Firing');
-    else if(action==='ads')showToast('ADS / Zoom');
-    else if(action==='reload')showToast('Reloading');
-    else if(action==='swap')showToast('Weapon swapped');
-    else if(action==='dodge')showToast('Dodge / Slide');
-    else if(action==='knife')showToast('Melee / Knife');
-    else if(action==='jump')showToast('Jump');
+    button.classList.add('pressed');const action=button.dataset.touch;
+    attackHeld=action==='attack';interactHeld=action==='interact';
+    performAction(action);
   });
+  const release=()=>{button.classList.remove('pressed');attackHeld=false;interactHeld=false};
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('pointerleave',e=>{if(e.buttons===0)release()});
 }
 
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
@@ -345,26 +389,26 @@ ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.
 ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
-let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadReloadUntil=0;
+let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractUntil=0;
 function updateGamepad(dt){
   const pad=refreshGamepads();if(!pad)return;
   const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
-  if(Math.abs(rx)>.12)state.yaw-=rx*dt*2.1;
-  if(Math.abs(ry)>.12)state.pitch=clamp(state.pitch-ry*dt*.9,-.72,.28);
+  const dead=(value,threshold=.12)=>Math.abs(value)<threshold?0:value;
+  if(Math.abs(dead(rx))>.12)state.yaw-=dead(rx)*dt*2.1;
+  if(Math.abs(dead(ry))>.12)state.pitch=clamp(state.pitch-dead(ry)*dt*.9,-.72,.28);
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
-  if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;showToast('Jump')}
-  if(pressed(1)&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;showToast('Dodge / Slide')}
-  if((pad.buttons[7]?.value||0)>.18&&now>gamepadAttackUntil){gamepadAttackUntil=now+280;showToast('Firing')}
-  if((pad.buttons[6]?.value||0)>.18)showToast('ADS / Aim');
-  if(pressed(2)&&now>gamepadReloadUntil){gamepadReloadUntil=now+260;if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();else showToast('Reload / Interact')}
-  if(pressed(3))showToast('Swap weapon');
-  if(pressed(4))showToast(gamepadState.type==='playstation'?'L1 · Tactical / Grenade':'LB · Tactical / Grenade');
-  if(pressed(5))showToast(gamepadState.type==='playstation'?'R1 · Lethal / Special':'RB · Lethal / Special');
-  if(pressed(10))showToast('Melee / Knife');
-  if(pressed(11))showToast('Camera / Map action');
+  if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;performDodge()}
+  if(pressed(1)&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;performDodge()}
+  if((pad.buttons[7]?.value||0)>.18){attackHeld=true;performAttack()}else attackHeld=false;
+  if((pad.buttons[6]?.value||0)>.18){gamepadState.aim=true}else gamepadState.aim=false;
+  if(pad.buttons[2]?.pressed&&now>gamepadInteractUntil){gamepadInteractUntil=now+260;interactHeld=true;performInteract()}else if(!pad.buttons[2]?.pressed)interactHeld=false;
+  if(pressed(3))switchCharacter();
+  if(pressed(4))useAbility(1);
+  if(pressed(5))useAbility(2);
+  if(pressed(10)&&now>gamepadAttackUntil){gamepadAttackUntil=now+260;performAttack()}
   if(pressed(9)&&!(gamepadState.previousButtons[9]===true)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
   for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
-  gamepadState.leftStick={lx:Math.abs(lx)<.12?0:lx,ly:Math.abs(ly)<.12?0:ly};
+  gamepadState.leftStick={lx:dead(lx),ly:dead(ly)};
 }
 
 function updateMovement(dt){
@@ -375,13 +419,15 @@ function updateMovement(dt){
  if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
  const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||(Math.abs(padMove.ly)>.82))?9.2:5.2;
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
- const length=Math.hypot(dx,dz)||1;player.position.x+=dx/length*speed*dt;player.position.z+=dz/length*speed*dt;
- if(state.realm==='forest'){player.position.x=clamp(player.position.x,-28,28);player.position.z=clamp(player.position.z,-31,30)}else{const d=Math.hypot(player.position.x,player.position.z);if(d>27){player.position.x*=27/d;player.position.z*=27/d}}
+ const length=Math.hypot(dx,dz)||1,active=activeCharacter();
+ active.root.position.x+=dx/length*speed*dt;active.root.position.z+=dz/length*speed*dt;
+ if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,30)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
+ syncActiveCharacterPosition();
  const moveAngle=Math.atan2(dx,dz);
- party.forEach((c,i)=>{let tx=player.position.x,tz=player.position.z;if(i===1){tx-=sin*1.55;tz-=cos*1.55}if(i===2){tx+=sin*1.55;tz+=cos*1.55}c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt);c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+ party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{let tx=active.root.position.x,tz=active.root.position.z;if(i===1){tx-=sin*1.55;tz-=cos*1.55}if(i===2){tx+=sin*1.55;tz+=cos*1.55}c.root.position.x=damp(c.root.position.x,tx,8,dt);c.root.position.z=damp(c.root.position.z,tz,8,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
 }
 const desiredCamera=new THREE.Vector3(),cameraLook=new THREE.Vector3();
-function updateCamera(dt){if(state.cinematic)return;desiredCamera.set(player.position.x+Math.sin(state.yaw)*6.3,player.position.y+3.2,player.position.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(player.position.x-Math.sin(state.yaw)*1.2,player.position.y+1.25+state.pitch*2,player.position.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
+function updateCamera(dt){if(state.cinematic)return;const target=activeCharacter().root.position;desiredCamera.set(target.x+Math.sin(state.yaw)*6.3,target.y+3.2,target.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(target.x-Math.sin(state.yaw)*1.2,target.y+1.25+state.pitch*2,target.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
 function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';try{localStorage.setItem('thePortalState','sky')}catch(_){}}
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
@@ -398,9 +444,14 @@ function updateCinematic(dt){
  if(t>=duration)finishCinematic();
 }
 function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
-function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const dx=player.position.x-portalRig.position.x,dz=player.position.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
+function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
 forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17261e',.021);scene.background=new THREE.Color('#17261e');ui.prompt.classList.remove('visible');
 window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;updateMovement(dt);updateCamera(dt);updateCinematic(dt);updatePortalAndWorld(dt,elapsed);updatePortalPrompt();updateTags();if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');renderer.render(scene,camera)}
+function updateActionHud(){
+ const now=performance.now();
+ for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button)button.classList.toggle('disabled',remaining>0);if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
+ const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',state.nearPortal&&!state.cinematic&&state.realm==='forest');
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;updateMovement(dt);updateCamera(dt);updateCinematic(dt);updatePortalAndWorld(dt,elapsed);updatePortalPrompt();updateTags();updateActionHud();if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');renderer.render(scene,camera)}
 camera.position.set(5.8,4.1,26);camera.lookAt(0,1.2,18);animate();
