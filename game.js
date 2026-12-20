@@ -282,7 +282,7 @@ const ui={
  title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),prompt:document.querySelector('#prompt'),
  cinematic:document.querySelector('#cinematic-ui'),skip:document.querySelector('#skip-button'),cinematicFill:document.querySelector('#cinematic-fill'),caption:document.querySelector('#caption'),
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
- chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle')
+ chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button')
 };
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:Math.PI,pitch:-.16,nearPortal:false,muted:false,lastToast:0,paused:false};
 const player=new THREE.Object3D();player.position.set(0,0,20);scene.add(player);
@@ -292,21 +292,29 @@ const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 party.forEach((c,i)=>{const a=(i-1)*.48;c.root.position.set(Math.cos(a)*1.25,0,20+Math.sin(a)*1.25);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
-window.addEventListener('keydown',e=>{keys[e.code]=true;setInputMode('keyboard');if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
+window.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.pointerType)gamepadState.touchOverride=true;
+  setInputMode('keyboard');
+  if(e.code==='Escape'){
+    if(state.cinematic)finishCinematic();
+    else togglePause();
+  }
+  if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();
+});
 window.addEventListener('keyup',e=>{keys[e.code]=false;setInputMode('keyboard')});
 
-// Unified keyboard, touch, and Gamepad API input layer.
-const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,leftStick:{lx:0,ly:0}};
+// Unified keyboard, touch, and standard HTML5 Gamepad API input layer.
+const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,leftStick:{lx:0,ly:0},touchOverride:false,blockHeld:false};
 const controllerBanner=document.querySelector('#controller-banner');
 const promptKey=document.querySelector('#prompt .keycap');
 const controlsHint=document.querySelector('.controls-hint');
 const mobileControls=document.querySelector('#mobile-controls');
 
 function detectControllerType(gamepad){
-  const id=((`${gamepad?.id||''} ${gamepad?.mapping||''}`).toLowerCase());
+  const id=`${gamepad?.id||''}`.toLowerCase();
   if(/dualshock|dualsense|sony|playstation|054c/.test(id))return 'playstation';
   if(/xbox|microsoft|xinput|045e/.test(id))return 'xbox';
-  // Generic standard Bluetooth/USB pads use the browser's standard layout indices.
   return gamepad?'generic':'keyboard';
 }
 function showControllerBanner(text,disconnected=false){
@@ -320,24 +328,28 @@ function showControllerBanner(text,disconnected=false){
 function setInputMode(mode){
   const changed=gamepadState.type!==mode;
   gamepadState.type=mode;
-  if(promptKey)promptKey.textContent=mode==='playstation'?'×':mode==='xbox'?'A':'E';
+  const labels=mode==='playstation'?['×','○','□','△','L1','R1','L2','R2','OPTIONS']:
+    mode==='xbox'?['A','B','X','Y','LB','RB','LT','RT','MENU']:
+    mode==='keyboard'||mode==='touch'?['E','Esc','X','Y','LB','RB','LT','RT','Esc']:
+    ['A','B','X','Y','LB','RB','LT','RT','MENU'];
+  if(promptKey)promptKey.textContent=labels[0];
   if(controlsHint&&changed){
-    if(mode==='playstation')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>R2</span> FIRE <i>·</i> <span>OPTIONS</span> PAUSE';
-    else if(mode==='xbox')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>RT</span> FIRE <i>·</i> <span>MENU</span> PAUSE';
-    else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN';
+    if(mode==='playstation'||mode==='xbox'||mode==='generic'){
+      controlsHint.innerHTML=`<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>${labels[2]}</span> ATTACK <i>·</i> <span>${labels[1]}</span> DODGE <i>·</i> <span>${labels[8]}</span> PAUSE`;
+    }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN';
   }
-  if(mobileControls)mobileControls.classList.toggle('controller-hidden',mode==='playstation'||mode==='xbox'||mode==='generic');
+  if(mobileControls)mobileControls.classList.toggle('controller-hidden',!gamepadState.touchOverride&&(mode==='playstation'||mode==='xbox'||mode==='generic'));
 }
+function connectedMessage(type){return type==='playstation'?'PlayStation Controller Connected':type==='xbox'?'Xbox Controller Connected':'Game Controller Connected'}
 window.addEventListener('gamepadconnected',event=>{
   gamepadState.active=event.gamepad.index;
-  const type=detectControllerType(event.gamepad);
-  setInputMode(type);
-  showControllerBanner(type==='playstation'?'PlayStation controller connected':type==='xbox'?'Xbox controller connected':'Game controller connected');
+  const type=detectControllerType(event.gamepad);setInputMode(type);
+  showControllerBanner(connectedMessage(type));
 });
 window.addEventListener('gamepaddisconnected',event=>{
-  if(gamepadState.active===event.gamepad.index)gamepadState.active=null;
-  setInputMode('keyboard');
-  showControllerBanner('Controller disconnected',true);
+  if(gamepadState.active!==event.gamepad.index)return;
+  gamepadState.active=null;gamepadState.previousButtons={};gamepadState.touchOverride=false;
+  setInputMode('keyboard');showControllerBanner('Controller Disconnected',true);
 });
 function refreshGamepads(){
   if(!navigator.getGamepads)return null;
@@ -346,12 +358,11 @@ function refreshGamepads(){
   for(const candidate of pads){if(candidate?.connected){pad=candidate;break}}
   if(pad){
     if(gamepadState.active!==pad.index){
-      gamepadState.active=pad.index;
-      const type=detectControllerType(pad);setInputMode(type);
-      showControllerBanner(type==='playstation'?'PlayStation controller connected':type==='xbox'?'Xbox controller connected':'Game controller connected');
+      gamepadState.active=pad.index;const type=detectControllerType(pad);setInputMode(type);showControllerBanner(connectedMessage(type));
     }
   }else if(gamepadState.active!==null){
-    gamepadState.active=null;setInputMode('keyboard');showControllerBanner('Controller disconnected',true);
+    gamepadState.active=null;gamepadState.previousButtons={};gamepadState.touchOverride=false;
+    setInputMode('keyboard');showControllerBanner('Controller Disconnected',true);
   }
   return pad;
 }
@@ -393,8 +404,10 @@ canvas.addEventListener('pointercancel',()=>{touchLookPointer=null});
 
 let dragging=false,lastX=0,lastY=0;
 function setTouchControlsVisible(show){
-  setInputMode('keyboard');
-  if(mobileControls&&show)mobileControls.classList.remove('controller-hidden');
+  if(!show)return;
+  gamepadState.touchOverride=true;
+  setInputMode('touch');
+  mobileControls?.classList.remove('controller-hidden');
 }
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){setInputMode('keyboard');dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId)}
@@ -433,11 +446,21 @@ function performAttack(){
   setTimeout(()=>{active.arms[0].rotation.x=0;active.arms[1].rotation.x=0},180);
   showToast(`${active.name} attacks`);
 }
+function performJump(){
+  const rig=activeCharacter().rig;rig.position.y=.42;setTimeout(()=>{rig.position.y=0},360);showToast('Jump');
+}
 function performDodge(){
   const active=activeCharacter(),sin=Math.sin(state.yaw),cos=Math.cos(state.yaw);
   active.root.position.x+=-sin*1.1;active.root.position.z+=-cos*1.1;syncActiveCharacterPosition();
   active.rig.position.y=.18;setTimeout(()=>{active.rig.position.y=0},240);
-  showToast('Jump / Dodge');
+  showToast('Dodge / Roll');
+}
+function togglePause(){
+  if(!state.started||state.cinematic||!ui.arrival.classList.contains('hidden')||!ui.complete.classList.contains('hidden'))return;
+  state.paused=!state.paused;
+  ui.pause?.classList.toggle('hidden',!state.paused);
+  if(state.paused){ui.resume?.focus();ui.resume?.classList.add('controller-focus')}
+  else{ui.resume?.classList.remove('controller-focus');showToast('Game resumed')}
 }
 function performAction(action){
   if(action==='attack')performAttack();
@@ -460,6 +483,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
 
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
 ui.start.addEventListener('click',()=>{state.started=true;ui.title.classList.add('hidden');ui.prompt.classList.remove('visible');showToast('Follow the moss trail north')});
+ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',finishCinematic);
 ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=Math.PI;showToast('The island is answering')});
 ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
@@ -469,50 +493,68 @@ let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractU
 function updateGamepad(dt){
   const pad=refreshGamepads();if(!pad)return;
   const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
-  const dead=(value,threshold=.12)=>Math.abs(value)<threshold?0:value;
-  if(Math.abs(dead(rx))>.12)state.yaw+=dead(rx)*dt*2.1;
-  if(Math.abs(dead(ry))>.12)state.pitch=clamp(state.pitch+dead(ry)*dt*.9,-.72,.28);
+  const dead=(value,threshold=.15)=>Math.abs(value)<threshold?0:value;
+  if(Math.abs(dead(rx))>.15)state.yaw+=dead(rx)*dt*2.1;
+  if(Math.abs(dead(ry))>.15)state.pitch=clamp(state.pitch+dead(ry)*dt*.9,-.72,.28);
   const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
 
-  // Standard mapping: 0 A/Cross, 1 B/Circle, 2 X/Square, 3 Y/Triangle,
-  // 4 LB/L1, 5 RB/R1, 6 LT/L2, 7 RT/R2, 9 Menu/Options, 12-15 D-pad.
-  if(!state.started&&!ui.title.classList.contains('hidden')){
-    if(pressed(0))ui.start.click();
-  }else if(!ui.arrival.classList.contains('hidden')){
-    if(pressed(0))ui.continue.click();
-  }else if(!ui.complete.classList.contains('hidden')){
-    if(pressed(0))ui.playAgain.click();
+  // Standard mapping: 0 South, 1 East, 2 West, 3 North, 4/5 bumpers,
+  // 6/7 triggers, 9 Start/Menu/Options, 12-15 D-pad.
+  const titleVisible=!ui.title.classList.contains('hidden');
+  const arrivalVisible=!ui.arrival.classList.contains('hidden');
+  const completeVisible=!ui.complete.classList.contains('hidden');
+
+  if(state.paused){
+    if(pressed(0)||pressed(9))togglePause();
+    if(pressed(1))togglePause();
+  }else if(titleVisible||arrivalVisible||completeVisible){
+    if(pressed(0)){
+      if(titleVisible)ui.start.click();
+      else if(arrivalVisible)ui.continue.click();
+      else if(completeVisible)ui.playAgain.click();
+    }
   }else if(state.cinematic){
     if(pressed(0)||pressed(9))finishCinematic();
   }
 
-  const menuVertical=(pad.axes[1]||0)+((pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0));
-  const menuHorizontal=(pad.axes[0]||0)+((pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0));
-  if(!ui.title.classList.contains('hidden')||!ui.arrival.classList.contains('hidden')||!ui.complete.classList.contains('hidden')){
-    if(now>menuNavUntil&&(Math.abs(menuVertical)>.55||Math.abs(menuHorizontal)>.55||pressed(12)||pressed(13)||pressed(14)||pressed(15))){
+  const activeScreen=state.paused?ui.pause:titleVisible?ui.title:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
+  if(activeScreen){
+    const vertical=dead(pad.axes[1]||0)+((pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0));
+    const horizontal=dead(pad.axes[0]||0)+((pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0));
+    if(now>menuNavUntil&&(Math.abs(vertical)>.55||Math.abs(horizontal)>.55||pressed(12)||pressed(13)||pressed(14)||pressed(15))){
       menuNavUntil=now+220;
-      const screen=ui.title&&!ui.title.classList.contains('hidden')?ui.title:(!ui.arrival.classList.contains('hidden')?ui.arrival:ui.complete);
-      const buttons=[...screen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
-      if(buttons.length){const active=document.activeElement;if(buttons.includes(active)){active.classList.remove('controller-focus')}else{buttons[0].focus();buttons[0].classList.add('controller-focus')}}
+      const buttons=[...activeScreen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
+      if(buttons.length){
+        const active=document.activeElement;
+        buttons.forEach(b=>b.classList.remove('controller-focus'));
+        let index=buttons.indexOf(active);
+        if(index<0)index=vertical>0||horizontal>0?0:buttons.length-1;
+        else if(Math.abs(vertical)>=.55||pad.buttons[12]?.pressed||pad.buttons[13]?.pressed)index=(index+(vertical>0?1:-1)+buttons.length)%buttons.length;
+        else index=(index+(horizontal>0?1:-1)+buttons.length)%buttons.length;
+        buttons[index].focus();buttons[index].classList.add('controller-focus');
+      }
     }
   }
 
-  if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;performDodge()}
-  if(pad.buttons[1]?.pressed&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;performDodge()}
-  if((pad.buttons[7]?.value||0)>.18){attackHeld=true;performAttack()}else attackHeld=false;
-  gamepadState.aim=(pad.buttons[6]?.value||0)>.18;
-  if(pad.buttons[2]?.pressed&&now>gamepadInteractUntil){gamepadInteractUntil=now+260;interactHeld=true;performInteract()}else if(!pad.buttons[2]?.pressed)interactHeld=false;
-  if(pressed(3))switchCharacter();
-  if(pressed(4))useAbility(1);
-  if(pressed(5))useAbility(2);
-  if(pressed(9)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
+  if(!state.paused&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic){
+    if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;performJump()}
+    if(pad.buttons[1]?.pressed&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;performDodge()}
+    if((pad.buttons[7]?.value||0)>.18){attackHeld=true;performAttack()}else attackHeld=false;
+    gamepadState.blockHeld=(pad.buttons[6]?.value||0)>.18;
+    if(pad.buttons[2]?.pressed&&now>gamepadInteractUntil){gamepadInteractUntil=now+260;performInteract()}else interactHeld=false;
+    if(pressed(3))switchCharacter();
+    if(pressed(4))useAbility(1);
+    if(pressed(5))useAbility(2);
+  }
+  if(pressed(9)&&!titleVisible&&!arrivalVisible&&!completeVisible&&!state.cinematic)togglePause();
   for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
   gamepadState.leftStick={lx:dead(lx),ly:dead(ly)};
 }
 
 function updateMovement(dt){
- if(!state.started||state.cinematic)return;
- updateGamepad(dt);const padMove=gamepadState.leftStick||{lx:0,ly:0};
+ updateGamepad(dt);
+ if(!state.started||state.cinematic||state.paused)return;
+ const padMove=gamepadState.leftStick||{lx:0,ly:0};
  const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-touchMove.y-padMove.ly;
  const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+touchMove.x+padMove.lx;
  if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
@@ -568,5 +610,19 @@ function updateActionHud(){
  for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button)button.classList.toggle('disabled',remaining>0);if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
  const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',state.nearPortal&&!state.cinematic&&state.realm==='forest');
 }
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;updateMovement(dt);updateCamera(dt);updateCinematic(dt);updatePortalAndWorld(dt,elapsed);updatePortalPrompt();updateTags();updateActionHud();if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');renderer.render(scene,camera)}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;
+ updateMovement(dt);
+ if(!state.paused){
+  updateCamera(dt);
+  updateCinematic(dt);
+  updatePortalAndWorld(dt,elapsed);
+  updatePortalPrompt();
+  updateTags();
+  updateActionHud();
+ }
+ if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
+ renderer.render(scene,camera);
+}
 camera.position.set(5.8,4.1,26);camera.lookAt(0,1.2,18);animate();
