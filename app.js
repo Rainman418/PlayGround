@@ -170,7 +170,8 @@
   }
   function moveZombie(z,targetX,targetY,dt){
     const dx=targetX-z.x,dy=targetY-z.y,d=Math.hypot(dx,dy);if(d<.04)return;
-    const speed=.72+wave*.018,step=Math.min(d,speed*dt),vx=dx/d*step,vy=dy/d*step;
+    const baseSpeed=.72+wave*.018;
+    const speed=z.limping?baseSpeed*.75:baseSpeed,step=Math.min(d,speed*dt),vx=dx/d*step,vy=dy/d*step;
     const nextX=z.x+vx,nextY=z.y+vy;
     if(zombiePositionOpen(nextX,nextY)){z.x=nextX;z.y=nextY;return;}
     const xFirst=Math.abs(vx)>=Math.abs(vy);
@@ -230,7 +231,8 @@
     if(!choices.length)choices=allOpen.filter(p=>valid(p,0));
     if(!choices.length)return false;
     const p=choices[(Math.random()*choices.length)|0];
-    enemies.push({x:p[0],y:p[1],height:0,verticalVelocity:0,hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random()});
+    const limping=Math.random()<.40;
+    enemies.push({x:p[0],y:p[1],height:0,verticalVelocity:0,hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random(),limping,injuredLeg:limping&&(Math.random()<.5?'left':'right')});
     return true;
   }
   function drawWorld(){
@@ -264,7 +266,7 @@
     ctx.fillStyle='#08090714';for(let y=2;y<H;y+=4)ctx.fillRect(0,y,W,1);
     const shade=ctx.createRadialGradient(W/2,H*.48,110,W/2,H*.48,620);shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#030403a8');ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
   }
-  const previewZombies=[{x:8.3,y:9.1,hp:100,phase:1.2,type:.2,dead:false},{x:12.4,y:8.4,hp:100,phase:4.7,type:.8,dead:false},{x:6.4,y:5.9,hp:100,phase:3.1,type:.5,dead:false}];
+  const previewZombies=[{x:8.3,y:9.1,hp:100,phase:1.2,type:.2,dead:false,limping:true,injuredLeg:'left'},{x:12.4,y:8.4,hp:100,phase:4.7,type:.8,dead:false,limping:false},{x:6.4,y:5.9,hp:100,phase:3.1,type:.5,dead:false,limping:true,injuredLeg:'right'}];
   function drawProps(dirX,dirY,viewPlane){
     const dx=ammoCache.x-player.x,dy=ammoCache.y-player.y,forward=dx*dirX+dy*dirY,side=dx*(-dirY)+dy*dirX;if(forward<=.25)return;const cameraX=side/(forward*viewPlane),sx=W/2+cameraX*W/2,sz=Math.floor(sx),wall=zBuffer[clamp(sz,0,W-1)];if(forward>wall+.2||Math.abs(cameraX)>1.2)return;
     const h=H*.55/forward,w=h*.82,y=horizon+h*.27;ctx.save();ctx.translate(sx,y);ctx.scale(w/100,h/100);ctx.globalAlpha=clamp(1-forward/18,.25,1);
@@ -285,8 +287,21 @@
     // Normalize the authored 120x180 sprite to the exact 1:1 humanoid proportions.
     g.translate(60,180);g.scale(ZOMBIE_MODEL_SCALE_X,ZOMBIE_MODEL_SCALE_X);g.translate(0,-180);
     // Long, dragged legs with torn hems and heavy boots.
-    g.fillStyle='#111310';g.beginPath();g.moveTo(-20,111);g.lineTo(-2,111);g.lineTo(-5+swing*.4,161);g.lineTo(-25+swing*.4,163);g.closePath();g.fill();g.beginPath();g.moveTo(3,111);g.lineTo(22,109);g.lineTo(28-swing*.35,160);g.lineTo(8-swing*.35,163);g.closePath();g.fill();
-    g.fillStyle=coat;g.fillRect(-28+swing*.35,157,30,11);g.fillRect(6-swing*.3,157,28,12);g.fillStyle='#77705b';g.fillRect(-14,117,6,25);g.fillRect(11,121,4,21);
+    if(z.limping){
+      const gait=Math.sin(z.phase||0),drag=gait<-.15?-gait*4:0;
+      const leftInjured=z.injuredLeg==='left',injuredShift=leftInjured?-3:3;
+      const leftSwing=leftInjured?injuredShift+drag:Math.max(-4,gait*7);
+      const rightSwing=leftInjured?Math.max(-4,-gait*7):injuredShift-drag;
+      g.fillStyle='#111310';
+      g.beginPath();g.moveTo(-20,111);g.lineTo(-2,111);g.lineTo(-5+leftSwing*.32,161);g.lineTo(-25+leftSwing*.32,163);g.closePath();g.fill();
+      g.beginPath();g.moveTo(3,111);g.lineTo(22,109);g.lineTo(28+rightSwing*.32,160);g.lineTo(8+rightSwing*.32,163);g.closePath();g.fill();
+      g.fillStyle=coat;g.fillRect(-28+leftSwing*.35,157,30,11);g.fillRect(6+rightSwing*.35,157,28,12);
+      g.fillStyle='#77705b';g.fillRect(-14+leftSwing*.18,117,6,25);g.fillRect(11+rightSwing*.18,121,4,21);
+      g.save();g.translate(0,113);g.rotate(leftInjured?-.055-Math.abs(gait)*.018:.055+Math.abs(gait)*.018);g.translate(0,-113);
+    }else{
+      g.fillStyle='#111310';g.beginPath();g.moveTo(-20,111);g.lineTo(-2,111);g.lineTo(-5+swing*.4,161);g.lineTo(-25+swing*.4,163);g.closePath();g.fill();g.beginPath();g.moveTo(3,111);g.lineTo(22,109);g.lineTo(28-swing*.35,160);g.lineTo(8-swing*.35,163);g.closePath();g.fill();
+      g.fillStyle=coat;g.fillRect(-28+swing*.35,157,30,11);g.fillRect(6-swing*.3,157,28,12);g.fillStyle='#77705b';g.fillRect(-14,117,6,25);g.fillRect(11,121,4,21);
+    }
     // Torso, ragged uniform, and a narrow strip of exposed neck.
     g.fillStyle=skin;g.fillRect(-7,46,15,16);g.fillStyle=coat;g.beginPath();g.moveTo(-23,59);g.lineTo(20,57);g.lineTo(27,113);g.lineTo(13,122);g.lineTo(0,114);g.lineTo(-15,124);g.lineTo(-28,113);g.closePath();g.fill();
     g.fillStyle='#77705b';g.beginPath();g.moveTo(-18,70);g.lineTo(-9,69);g.lineTo(-12,93);g.lineTo(-20,96);g.closePath();g.fill();g.fillStyle='#1e211c';g.fillRect(2,69,3,31);g.fillStyle='#9a3428';g.fillRect(-4,81,6,8);g.fillStyle='#b4a57f';g.fillRect(11,65,4,3);g.fillRect(11,72,4,3);
@@ -297,7 +312,9 @@
     g.fillStyle=skin;g.beginPath();g.ellipse(0,36,16,19,-.12,0,TAU);g.fill();g.fillStyle='#292921';g.beginPath();g.moveTo(-16,31);g.lineTo(-13,19);g.lineTo(-3,16);g.lineTo(2,20);g.lineTo(10,17);g.lineTo(16,27);g.lineTo(11,30);g.lineTo(1,27);g.lineTo(-8,31);g.closePath();g.fill();
     g.fillStyle='#171916';g.fillRect(-9,34,6,4);g.fillRect(4,33,6,4);g.fillStyle='#ad382b';g.fillRect(-8,35,3,2);g.fillRect(5,34,3,2);g.fillStyle='#c2b79a';g.fillRect(-5,46,10,2);g.fillStyle='#30251f';g.fillRect(-3,48,7,3);
     // Scars and dried blood.
-    g.fillStyle='#94372b';g.fillRect(-13,42,3,5);g.fillRect(11,39,2,5);g.fillStyle='#c0b49a55';g.fillRect(-12,30,4,1);g.restore();
+    g.fillStyle='#94372b';g.fillRect(-13,42,3,5);g.fillRect(11,39,2,5);g.fillStyle='#c0b49a55';g.fillRect(-12,30,4,1);
+    if(z.limping)g.restore();
+    g.restore();
   }
   function drawWeapon(){
     const sway=Math.sin(player.walk||frame*.035)*4,raise=player.recoil*12+(player.reload>0?Math.sin((1.15-player.reload)*Math.PI)*33:0),x=W*.7+sway,y=H+38+raise;
