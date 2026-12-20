@@ -2,7 +2,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.7));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -19,7 +20,7 @@ const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imu
 const rand=random(72191);
 const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
 const materials={
-  bark:mat('#392b24'), barkLight:mat('#554034'), leaf:mat('#203b2e'), leaf2:mat('#2a4934'), leaf3:mat('#3c5940'), moss:mat('#4b6647'), stone:mat('#485148'), stone2:mat('#5f695b'), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
+  bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
 };
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
@@ -64,20 +65,38 @@ for(let i=0;i<20;i++){
   const log=makeMesh(new THREE.CylinderGeometry(.13,.21,2.2+rand()*2.2,8),materials.barkLight);
   log.position.set(x,.26,z);log.rotation.set(0,rand()*Math.PI,Math.PI/2+(rand()-.5)*.25);setShadow(log);
 }
-// Tall trunks and layered crowns form a dense canopy while preserving the central trail sightline.
-const trunkGeo=new THREE.CylinderGeometry(.2,.48,1,8);
-const crownGeo=new THREE.IcosahedronGeometry(1,1);
+// Ancient, gnarled trunks and twisting buttress roots form a dense canopy while preserving the central trail sightline.
+const trunkGeo=new THREE.CylinderGeometry(.28,.62,1,12,7,false);
+const crownGeo=new THREE.IcosahedronGeometry(1,2);
 for(let i=0;i<155;i++){
   const angle=rand()*Math.PI*2, radius=7+rand()*26;
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-  const h=10+rand()*12, trunk=makeMesh(trunkGeo,i%4===0?materials.barkLight:materials.bark);
-  trunk.position.set(x,h/2-0.1,z);trunk.scale.set(.65+rand()*.8,h, .65+rand()*.8);trunk.rotation.z=(rand()-.5)*.09;setShadow(trunk);
+  const h=10+rand()*12, trunk=makeMesh(trunkGeo,i%4===0?materials.barkLight:i%7===0?materials.barkDeep:materials.bark);
+  trunk.position.set(x,h/2-.1,z);trunk.scale.set(.72+rand()*.9,h,.72+rand()*.9);trunk.rotation.z=(rand()-.5)*.11;setShadow(trunk);
+
+  for(let rib=0;rib<7;rib++){
+    const a=rib/7*Math.PI*2, ribMesh=makeMesh(new THREE.CapsuleGeometry(.055,h*.72,3,5),rib%3?materials.barkLight:materials.barkDeep);
+    ribMesh.position.set(x+Math.cos(a)*(.72+rand()*.12),h*.52,z+Math.sin(a)*(.72+rand()*.12));ribMesh.scale.set(.7,1,.55);ribMesh.rotation.z=Math.cos(a)*(rand()-.5)*.10;ribMesh.rotation.x=Math.sin(a)*(rand()-.5)*.10;setShadow(ribMesh,false);
+  }
+
+  for(let rootIndex=0;rootIndex<5;rootIndex++){
+    const a=rootIndex/5*Math.PI*2+(rand()-.5)*.28, length=1.8+rand()*2.8;
+    const root=makeMesh(new THREE.CapsuleGeometry(.11+rand()*.09,length,4,7),rootIndex%4===0?materials.moss:materials.bark);
+    root.position.set(x+Math.cos(a)*(.9+length*.42),.22,z+Math.sin(a)*(.9+length*.42));root.rotation.z=Math.cos(a)*1.04+(rand()-.5)*.12;root.rotation.x=-Math.sin(a)*1.04+(rand()-.5)*.12;setShadow(root,false);
+  }
+
+  if(i%3===0){
+    for(let mossIndex=0;mossIndex<3;mossIndex++){
+      const a=mossIndex/3*Math.PI*2+.4, mossPatch=makeMesh(new THREE.SphereGeometry(.28+rand()*.32,7,5),mossIndex%2?materials.mossGlow:materials.moss);
+      mossPatch.position.set(x+Math.cos(a)*.76,1.7+rand()*h*.38,z+Math.sin(a)*.76);mossPatch.scale.set(1.5,.35+rand()*.25,.7);setShadow(mossPatch,false);
+    }
+  }
+
   const crownMat=[materials.leaf,materials.leaf2,materials.leaf3][Math.floor(rand()*3)];
   for(let j=0;j<2+Math.floor(rand()*2);j++){
     const crown=makeMesh(crownGeo,crownMat);const s=2.2+rand()*2.7;
-    crown.position.set(x+(rand()-.5)*3,h*.69+j*1.35+(rand()-.5),z+(rand()-.5)*3);crown.scale.set(s*1.25,s*.73,s);crown.rotation.y=rand()*Math.PI*2;setShadow(crown,false);
+    crown.position.set(x+(rand()-.5)*3,h*.69+j*1.35+(rand()-.5),z+(rand()-.5)*3);crown.scale.set(s*1.25,s*.73,s);crown.rotation.set(rand()*.18,rand()*Math.PI*2,rand()*.12);setShadow(crown,false);
   }
-  if(i<30){const root=makeMesh(new THREE.CylinderGeometry(.06,.3,1.5,6),materials.bark);root.position.set(x+(rand()-.5)*1.5,.18,z+(rand()-.5)*1.5);root.rotation.z=(rand()-.5)*1.2;root.rotation.x=(rand()-.5)*1.2;setShadow(root)}
 }
 // Clear, gently flowing forest streams cross beneath simple wooden plank bridges.
 const streamCurve1=new THREE.CatmullRomCurve3([V(-14,-.04,48),V(-12,-.04,30),V(-9,-.04,10),V(-7,-.04,-12),V(-10,-.04,-34),V(-8,-.04,-68)]);
