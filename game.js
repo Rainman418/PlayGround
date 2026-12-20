@@ -415,12 +415,13 @@ for(let i=0;i<37;i++){
 }
 // Lightweight fireflies and drifting spores stay in the forest realm and are intentionally sparse on mobile.
 const forestMotes=[];
-const forestMoteCount=isMobileQuality?70:130;
+const forestMoteCount=isMobileQuality?320:520;
 for(let i=0;i<forestMoteCount;i++){
- const moteMat=new THREE.MeshBasicMaterial({color:i%5===0?'#ffd98a':'#96dfbd',transparent:true,opacity:i%5===0?.82:.48,depthWrite:false});
- const mote=makeMesh(new THREE.SphereGeometry(i%5===0?.055:.035,5,4),moteMat,forest);
- const x=(rand()-.5)*70,z=(rand()-.5)*125,y=.5+rand()*9;
- mote.position.set(x,y,z);forestMotes.push({mesh:mote,phase:rand()*Math.PI*2,speed:.18+rand()*.42,baseY:y,baseX:x,baseZ:z,drift:.4+rand()*1.15});
+ const golden=i%7===0;
+ const moteMat=new THREE.MeshBasicMaterial({color:golden?'#d9ef78':'#9bdc76',transparent:true,opacity:golden?.9:.58,depthWrite:false});
+ const mote=makeMesh(new THREE.SphereGeometry(golden?.065:.038,6,4),moteMat,forest);
+ const x=(rand()-.5)*68,z=rand()*122-68,y=.45+rand()*8.5;
+ mote.position.set(x,y,z);forestMotes.push({mesh:mote,phase:rand()*Math.PI*2,speed:.18+rand()*.42,baseY:y,baseX:x,baseZ:z,drift:.28+rand()*1.35});
 }
 // A few loose, glowing motes drift above the ruins.
 const motes=[];for(let i=0;i<90;i++){
@@ -460,13 +461,13 @@ const barrierRipple=new THREE.Mesh(
 barrierRipple.position.set(0,1.55,barrierZ);barrierRipple.rotation.x=-Math.PI/2;barrierGroup.add(barrierRipple);
 const barrierLight=new THREE.PointLight('#65d8bb',0,12,2);barrierLight.position.set(0,2,barrierZ);barrierGroup.add(barrierLight);
 
-// Daylight-zone visual treatment.  The existing twilight atmosphere remains on
-// the opposite side, and no existing characters, weapons, portal or sky world are changed.
-scene.fog=new THREE.FogExp2('#d2dfb8',.0105);scene.background=new THREE.Color('#9fc4cf');
-hemi.color.set('#fff1c8');hemi.groundColor.set('#4f6944');hemi.intensity=1.72;
-sun.color.set('#ffe4b3');sun.intensity=3.55;sun.position.set(-34,58,26);
-fill.color.set('#a8c8b4');fill.intensity=.88;
-groundMat.color.set('#405c36');
+// Consistent deep-dusk trailhead treatment.  The same twilight palette continues
+// across both sides of the barrier; the Magical Forest is revealed only after interaction.
+scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');
+hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;
+sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,12);
+fill.color.set('#67aeca');fill.intensity=.92;
+groundMat.color.set('#26372b');
 
 // Realistic daylight edge trees, pines, bushes, grass and flowers around spawn.
 for(let i=0;i<30;i++){
@@ -510,6 +511,24 @@ function makeRabbit(x,z){
 for(let i=0;i<5;i++)daylightWildlife.push(makeDeer(-11-rand()*10,20+rand()*24));
 for(let i=0;i<9;i++)daylightWildlife.push(makeRabbit(7+rand()*12,20+rand()*28));
 for(let i=0;i<12;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,4+rand()*5,18+rand()*34);forest.add(g);const bird=makeMesh(new THREE.CapsuleGeometry(.07,.22,4,6),mat('#3e4d58',.72),g);const wingL=makeMesh(new THREE.ConeGeometry(.16,.38,5),mat('#52616a',.72),g);wingL.position.x=-.18;wingL.rotation.z=Math.PI/2;const wingR=wingL.clone();wingR.position.x=.18;g.add(wingR);daylightWildlife.push({type:'bird',mesh:g,base:g.position.clone(),phase:rand()*12,speed:.45+rand()*0.35,range:3.5})}
+
+// Connected pond-like water clearings use the existing streams and floor geometry.
+const pondWildlife=[];
+const pondSpecs=[{x:-8,z:-2,r:4.2},{x:-10,z:-36,r:3.7},{x:14,z:-18,r:4.0},{x:16,z:18,r:3.5}];
+for(const pond of pondSpecs){
+ const pondMesh=makeMesh(new THREE.CircleGeometry(pond.r,32),new THREE.MeshStandardMaterial({color:'#355e61',roughness:.22,metalness:.12,transparent:true,opacity:.66,depthWrite:false}),forest);
+ pondMesh.position.set(pond.x,.018,pond.z);pondMesh.rotation.x=-Math.PI/2;pondMesh.receiveShadow=true;
+ for(let i=0;i<7;i++){const rock=makeMesh(new THREE.DodecahedronGeometry(.18+rand()*.32,0),materials.stone,forest);rock.position.set(pond.x+(rand()-.5)*pond.r*1.7,.14,pond.z+(rand()-.5)*pond.r*1.7);rock.scale.y=.55;rock.rotation.set(rand(),rand()*6,rand())}
+ for(let i=0;i<5;i++){const lily=makeMesh(new THREE.CircleGeometry(.22+rand()*.18,12),mat('#557a45',.82),forest);lily.position.set(pond.x+(rand()-.5)*pond.r*1.35,.055,pond.z+(rand()-.5)*pond.r*1.35);lily.rotation.x=-Math.PI/2;lily.rotation.z=rand()*6;pondWildlife.push({type:'lily',mesh:lily,base:lily.position.clone(),phase:rand()*5,speed:.2+rand()*.2})}
+}
+function makeFrog(x,z){const g=new THREE.Group();g.position.set(x,.09,z);forest.add(g);const body=makeMesh(new THREE.SphereGeometry(.12,8,6),mat('#66894e',.82),g);body.scale.set(1,.55,.8);body.position.y=.10;const eyeMat=mat('#d4d6a0',.7,0,{emissive:'#9a9f66',emissiveIntensity:.15});for(const sx of [-1,1]){const eye=makeMesh(new THREE.SphereGeometry(.035,6,5),eyeMat,g);eye.position.set(sx*.07,.19,.05)}return {type:'frog',mesh:g,base:g.position.clone(),phase:rand()*8,speed:.4+rand()*.25,range:.12}}
+for(const pond of pondSpecs){for(let i=0;i<3;i++)pondWildlife.push(makeFrog(pond.x+(rand()-.5)*pond.r*1.45,pond.z+(rand()-.5)*pond.r*1.45))}
+// Snakes and salamanders occupy the damp banks without changing the trail.
+const reptileWildlife=[];
+for(let i=0;i<10;i++){const g=new THREE.Group();g.position.set((i%2?-1:1)*(11+rand()*9),.07,rand()*70-42);forest.add(g);for(let j=0;j<4;j++){const seg=makeMesh(new THREE.SphereGeometry(.09,7,5),j%3?mat('#647947',.82):mat('#9e714a',.82),g);seg.position.set(j*.13,.03,Math.sin(j*.9+i)*.08)}reptileWildlife.push({type:'snake',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.35+rand()*.25,range:1.1})}
+for(let i=0;i<8;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,.07,rand()*80-48);forest.add(g);const body=makeMesh(new THREE.CapsuleGeometry(.055,.22,4,6),mat('#b84f38',.78,0,{emissive:'#6a2519',emissiveIntensity:.12}),g);body.rotation.z=Math.PI/2;reptileWildlife.push({type:'salamander',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.5+rand()*.3,range:.8})}
+// Tiny flies glimmer above the pond surfaces.
+const pondFlies=[];for(const pond of pondSpecs)for(let i=0;i<18;i++){const fly=makeMesh(new THREE.SphereGeometry(.018,5,4),new THREE.MeshBasicMaterial({color:'#dbe8a0'}),forest);fly.position.set(pond.x+(rand()-.5)*pond.r*1.6,.28+rand()*.55,pond.z+(rand()-.5)*pond.r*1.6);pondFlies.push({mesh:fly,base:fly.position.clone(),phase:rand()*12,speed:.8+rand()*1.3})}
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
 window.addEventListener('keydown',e=>{
   keys[e.code]=true;
@@ -834,11 +853,25 @@ function startBarrierCutscene(solo=false){
 }
 function finishBarrierCutscene(){
   if(!state.barrierCutscene)return;
+  // Complete the teleport and restore controls/camera from the same path, including Escape skips.
+  for(const c of party) c.root.visible=true;
+  if(state.soloBarrier){
+    activeCharacter().root.position.set(clamp(activeCharacter().root.position.x,-28,28),0,barrierZ-4.8);
+  }else{
+    party.forEach((c,i)=>c.root.position.set([-1.15,0,1.15][i],0,barrierZ-4.8));
+  }
+  syncActiveCharacterPosition();
   state.cinematic=false;state.barrierCutscene=false;state.cinematicTime=0;state.barrierSolved=true;state.zone='magical';
+  state.nearBarrier=false;state.yaw=0;
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
-  scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');
-  hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;fill.color.set('#67aeca');fill.intensity=.92;
-  barrierLight.intensity=0;barrierRipple.material.opacity=0;
+  scene.fog=new THREE.FogExp2('#0a1830',.022);scene.background=new THREE.Color('#071629');
+  hemi.color.set('#bca8d8');hemi.groundColor.set('#211a3b');hemi.intensity=1.28;
+  sun.color.set('#81bfd0');sun.intensity=2.35;sun.position.set(-28,46,20);
+  fill.color.set('#8bbddd');fill.intensity=1.12;groundMat.color.set('#1d3429');
+  barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=false;
+  const target=activeCharacter().root.position;
+  camera.position.set(target.x+6.3,4.0,target.z+6.3);camera.lookAt(target.x,1.25,target.z);
+  updateTags();
 }
 function updateBarrierCutscene(dt){
   if(!state.barrierCutscene)return;
@@ -902,6 +935,9 @@ function animate(){
   updateBarrierCutscene(dt);
   updatePortalAndWorld(dt,elapsed);
   daylightWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;if(w.type==='deer'||w.type==='rabbit'){w.mesh.position.x=damp(w.mesh.position.x,w.base.x+Math.sin(wave)*w.range,2,dt);w.mesh.position.z=damp(w.mesh.position.z,w.base.z+Math.cos(wave*.7)*w.range*.45,2,dt);w.mesh.rotation.y=Math.atan2(Math.cos(wave)*w.range,-Math.sin(wave*.7)*w.range*.45)}else{w.mesh.position.x=w.base.x+Math.sin(wave)*w.range;w.mesh.position.y=w.base.y+Math.sin(wave*1.7)*.45;w.mesh.position.z=w.base.z+Math.cos(wave*.8)*w.range*.7;w.mesh.rotation.y=-wave;if(w.mesh.children[1])w.mesh.children[1].rotation.z=Math.PI/2+Math.sin(elapsed*8+i)*.55;if(w.mesh.children[2])w.mesh.children[2].rotation.z=Math.PI/2-Math.sin(elapsed*8+i)*.55}});
+  pondWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;w.mesh.position.y=w.base.y+(w.type==='frog'?Math.max(0,Math.sin(wave*2))*.04:Math.sin(wave)*.012);if(w.type==='frog'){w.mesh.position.x=w.base.x+Math.sin(wave*.7)*w.range;w.mesh.position.z=w.base.z+Math.cos(wave*.5)*w.range;w.mesh.rotation.y=Math.sin(wave)*.5}});
+  reptileWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;w.mesh.position.x=w.base.x+Math.sin(wave)*w.range;w.mesh.position.z=w.base.z+Math.cos(wave*.65)*w.range*.35;w.mesh.rotation.y=-wave*.45;if(w.type==='snake')w.mesh.children.forEach((seg,j)=>{seg.position.z=Math.sin(wave*2+j*.9)*.08})});
+  pondFlies.forEach((f,i)=>{const wave=elapsed*f.speed+f.phase;f.mesh.position.x=f.base.x+Math.sin(wave)*.38;f.mesh.position.y=f.base.y+Math.sin(wave*1.7+i)*.18;f.mesh.position.z=f.base.z+Math.cos(wave*.8)*.28});
   updateBarrierPrompt();
   updatePortalPrompt();
   updateTags();
