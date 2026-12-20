@@ -15,7 +15,7 @@
   const MW = MAP[0].length, MH = MAP.length;
   const solid = (x,y) => { const mx=Math.floor(x), my=Math.floor(y); return mx<0||my<0||mx>=MW||my>=MH||MAP[my][mx]==='#'; };
   const player = {x:9.55,y:15.15,dir:0,health:100,ammo:8,reserve:64,score:0,walk:0,recoil:0,muzzle:0,damage:0,shootCD:0,reload:0,attackCD:0,sprint:false};
-  let state='intro', wave=1, spawned=0, killed=0, waveTotal=0, spawnTimer=0, transition=0, enemies=[], keys={}, pointer={locked:false}, firing=false, reloading=false, meleeTimer=0, frame=0, lastTime=0, gamepads=new Map(), lookTouch=null, moveTouch=null, touchFire=false, touchRun=false, hitTimeout;
+  let state='intro', wave=1, spawned=0, killed=0, waveTotal=0, spawnTimer=0, transition=0, enemies=[], keys={}, pointer={locked:false}, firing=false, reloading=false, meleeTimer=0, frame=0, lastTime=0, gamepads=new Map(), lookTouch=null, moveTouch=null, touchFire=false, touchADS=false, touchRun=false, activeGamepad=null, controllerBrand=null, controllerToastTimer=null, interactHold=false, hitTimeout;
   const FOV=.66, planeScale=Math.tan(FOV/2), zBuffer=new Float32Array(W), TAU=Math.PI*2;
   const ZOMBIE_NEIGHBORS=[[1,0],[-1,0],[0,1],[0,-1]];
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -63,27 +63,65 @@
   function interact(){if(state!=='playing')return;const d=Math.hypot(player.x-ammoCache.x,player.y-ammoCache.y);if(d<2.1){if(player.score>=250&&player.reserve<100){player.score-=250;player.reserve=Math.min(100,player.reserve+32);showNotice('FIELD AMMO ACQUIRED  −250',1300);updateHUD();}else showNotice(player.reserve>=100?'AMMO POUCH FULL':'NEED 250 SALVAGE',850);}else showNotice('NO SUPPLIES IN REACH',700);}
   window.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)interact();});
   const touchButtons=[...document.querySelectorAll('[data-touch]')];
-  touchButtons.forEach(btn=>{const action=btn.dataset.touch;btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);if(action==='fire')touchFire=true;if(action==='sprint')touchRun=true;if(action==='reload')reload();if(action==='melee')melee();});for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,()=>{if(action==='fire')touchFire=false;if(action==='sprint')touchRun=false;});});
+  touchButtons.forEach(btn=>{const action=btn.dataset.touch;
+    btn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();btn.setPointerCapture(e.pointerId);
+      if(action==='fire')touchFire=true;if(action==='ads')touchADS=true;if(action==='reload')reload();if(action==='melee')melee();
+      if(action==='dodge')showNotice('DODGE',450);if(action==='jump')showNotice('JUMP',450);if(action==='swap')showNotice('WEAPON SWAP',650);
+    });
+    for(const ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,()=>{if(action==='fire')touchFire=false;if(action==='ads')touchADS=false;});
+  });
   const moveZone=document.querySelector('.move-zone'),stickBase=document.querySelector('.stick-base'),stickDot=stickBase.querySelector('i');
   moveZone.addEventListener('pointerdown',e=>{moveTouch={id:e.pointerId,x:e.clientX,y:e.clientY};moveZone.setPointerCapture(e.pointerId);});
-  moveZone.addEventListener('pointermove',e=>{if(!moveTouch||moveTouch.id!==e.pointerId)return;const dx=e.clientX-moveTouch.x,dy=e.clientY-moveTouch.y,len=Math.hypot(dx,dy),scale=Math.min(1,48/(len||1));moveTouch.dx=dx*scale/48;moveTouch.dy=dy*scale/48;stickDot.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;});
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])moveZone.addEventListener(ev,()=>{moveTouch=null;stickDot.style.transform='';});
-  const lookZone=document.querySelector('.look-zone');lookZone.addEventListener('pointerdown',e=>{lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY};lookZone.setPointerCapture(e.pointerId);});
-  lookZone.addEventListener('pointermove',e=>{if(!lookTouch||lookTouch.id!==e.pointerId)return;player.dir+=(e.clientX-lookTouch.x)*.006;lookTouch.x=e.clientX;lookTouch.y=e.clientY;});
+  moveZone.addEventListener('pointermove',e=>{if(!moveTouch||moveTouch.id!==e.pointerId)return;const dx=e.clientX-moveTouch.x,dy=e.clientY-moveTouch.y,len=Math.hypot(dx,dy),scale=Math.min(1,48/(len||1));moveTouch.dx=dx*scale/48;moveTouch.dy=dy*scale/48;moveTouch.lockSprint=dy<-42;touchRun=moveTouch.lockSprint;stickDot.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])moveZone.addEventListener(ev,()=>{moveTouch=null;touchRun=false;stickDot.style.transform='';});
+  const lookZone=document.querySelector('.look-zone');
+  lookZone.addEventListener('pointerdown',e=>{lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY};lookZone.setPointerCapture(e.pointerId);});
+  lookZone.addEventListener('pointermove',e=>{if(!lookTouch||lookTouch.id!==e.pointerId)return;const dx=e.clientX-lookTouch.x,dy=e.clientY-lookTouch.y;player.dir+=dx*.006;player.pitch=clamp((player.pitch||0)+dy*.003,-.18,.18);lookTouch.x=e.clientX;lookTouch.y=e.clientY;});
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])lookZone.addEventListener(ev,()=>lookTouch=null);
+
+  function detectControllerBrand(p){
+    const text=`${p.id||''} ${p.mapping||''}`.toLowerCase();
+    if(/dualsense|dualshock|sony|playstation/.test(text))return 'playstation';
+    if(/xbox|microsoft|xinput/.test(text))return 'xbox';
+    return 'xbox';
+  }
+  function showControllerToast(brand){
+    const toast=document.getElementById('controllerToast');if(!toast)return;
+    toast.textContent=brand==='playstation'?'PlayStation controller connected':'Xbox controller connected';toast.hidden=false;toast.classList.add('show');
+    clearTimeout(controllerToastTimer);controllerToastTimer=setTimeout(()=>{toast.classList.remove('show');toast.hidden=true;},3000);
+    controllerBrand=brand;const ps=brand==='playstation';
+    document.querySelector('#controllerNote').innerHTML=ps?'PRESS <span class="keycap">Cross</span> TO DEPLOY <span class="divider">/</span> <span class="keycap">R3</span> CONTROLLER READY':'PRESS <span class="keycap">A</span> TO DEPLOY <span class="divider">/</span> <span class="keycap">RS</span> CONTROLLER READY';
+    const pause=document.getElementById('pauseControls');if(pause)pause.innerHTML=ps?'L Stick MOVE / R Stick AIM <span>·</span> R2 FIRE <span>·</span> Cross JUMP':'L Stick MOVE / R Stick AIM <span>·</span> RT FIRE <span>·</span> A JUMP';
+  }
+  window.addEventListener('gamepadconnected',e=>{const brand=detectControllerBrand(e.gamepad);activeGamepad=e.gamepad;showControllerToast(brand);if(matchMedia('(pointer:coarse)').matches&&ui.touchControls)ui.touchControls.hidden=true;});
+  window.addEventListener('gamepaddisconnected',()=>{activeGamepad=null;controllerBrand=null;if(!matchMedia('(pointer:coarse)').matches)return;ui.touchControls.hidden=!matchMedia('(pointer:coarse)').matches;});
+  document.addEventListener('touchstart',()=>{if(controllerBrand&&activeGamepad){ui.touchControls.hidden=false;}},{passive:true});
+
   function pollGamepad(dt){
-    const pads=navigator.getGamepads?navigator.getGamepads():[];let found=null;for(const p of pads)if(p&&p.connected){found=p;break;}if(!found){gamepads.clear();return;}
+    const pads=navigator.getGamepads?navigator.getGamepads():[];let found=null;for(const p of pads)if(p&&p.connected){found=p;break;}
+    if(!found){activeGamepad=null;gamepads.clear();return;}activeGamepad=found;
+    const brand=detectControllerBrand(found);if(controllerBrand!==brand)showControllerToast(brand);if(ui.touchControls&&controllerBrand)ui.touchControls.hidden=true;
     const dz=v=>Math.abs(v)<.16?0:(Math.abs(v)-.16)/.84*Math.sign(v),ax=found.axes||[],b=found.buttons||[];
     if(state==='intro'&&(b[0]?.pressed||b[9]?.pressed)){beginGame();return;}
     if(state==='down'&&(b[0]?.pressed||b[9]?.pressed)){beginGame();return;}
     if(state==='playing'&&b[9]?.pressed&&!gamepads.get('start'))pauseGame();if(state==='paused'&&b[9]?.pressed&&!gamepads.get('start'))resumeGame();gamepads.set('start',!!b[9]?.pressed);
-    const mx=dz(ax[0]||0),my=dz(ax[1]||0),lx=dz(ax[2]||0);
+    const mx=dz(ax[0]||0),my=dz(ax[1]||0),lx=dz(ax[2]||0),ly=dz(ax[3]||0);
     if(state==='playing'){
-      player.dir+=lx*dt*2.35;player.padForward=-my;player.padStrafe=mx;player.padSprint=!!b[10]?.pressed;player.padAim=(b[6]?.value||0)>.2||!!b[6]?.pressed;
-      const fire=(b[7]?.value||0)>.18||!!b[7]?.pressed||!!b[5]?.pressed;padFire=fire;
-      if(b[2]?.pressed&&!gamepads.get('reload'))reload();if(b[1]?.pressed&&!gamepads.get('melee'))melee();if(b[3]?.pressed&&!gamepads.get('interact'))interact();
-      gamepads.set('reload',!!b[2]?.pressed);gamepads.set('melee',!!b[1]?.pressed);gamepads.set('interact',!!b[3]?.pressed);
-    }else{player.padForward=player.padStrafe=0;}
+      player.dir+=lx*dt*2.35;player.padForward=-my;player.padStrafe=mx;player.padSprint=-my>.92;player.padAim=(b[6]?.value||0)>.2||!!b[6]?.pressed;
+      player.dir+=lx*dt*2.35;player.pitch=clamp((player.pitch||0)+ly*dt*.8,-.18,.18);
+      padFire=(b[7]?.value||0)>.18||!!b[7]?.pressed;
+      if(b[0]?.pressed&&!gamepads.get('jump'))showNotice('JUMP',450);if(b[1]?.pressed&&!gamepads.get('dodge'))showNotice('DODGE / CROUCH / SLIDE',700);if(b[3]?.pressed&&!gamepads.get('swap'))showNotice('WEAPON SWAP',650);
+      if(b[2]?.pressed&&!gamepads.get('squarePressed')){
+        if(!gamepads.get('squareHoldStart'))gamepads.set('squareHoldStart',performance.now());
+      }
+      const squareHeld=!!b[2]?.pressed;
+      if(squareHeld){const started=gamepads.get('squareHoldStart')||performance.now();if(performance.now()-started>=500&&!gamepads.get('squareInteract')){interact();gamepads.set('squareInteract',true);}}else{
+        if(gamepads.get('squareHoldStart')&&performance.now()-gamepads.get('squareHoldStart')<500&&!gamepads.get('squareReload'))reload();
+        gamepads.delete('squareHoldStart');gamepads.set('squareInteract',false);gamepads.set('squareReload',false);
+      }
+      if(b[10]?.pressed&&!gamepads.get('melee'))melee();if(b[4]?.pressed&&!gamepads.get('tactical'))showNotice('TACTICAL EQUIPMENT',700);if(b[5]?.pressed&&!gamepads.get('lethal'))showNotice('LETHAL / SPECIAL',700);
+      gamepads.set('jump',!!b[0]?.pressed);gamepads.set('dodge',!!b[1]?.pressed);gamepads.set('swap',!!b[3]?.pressed);gamepads.set('melee',!!b[10]?.pressed);gamepads.set('tactical',!!b[4]?.pressed);gamepads.set('lethal',!!b[5]?.pressed);
+    }else{player.padForward=player.padStrafe=0;player.pitch=0;}
   }
   function canMove(x,y,r=.2){return !solid(x-r,y-r)&&!solid(x+r,y-r)&&!solid(x-r,y+r)&&!solid(x+r,y+r);}
   function moveEntity(entity,dx,dy,r=.2){if(canMove(entity.x+dx,entity.y,r))entity.x+=dx;if(canMove(entity.x,entity.y+dy,r))entity.y+=dy;}
