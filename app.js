@@ -14,7 +14,11 @@
   const MAP = mapRows.map(row => row.split(''));
   const MW = MAP[0].length, MH = MAP.length;
   const solid = (x,y) => { const mx=Math.floor(x), my=Math.floor(y); return mx<0||my<0||mx>=MW||my>=MH||MAP[my][mx]==='#'; };
-  const HUMAN_CAPSULE_RADIUS=.22,HUMAN_HEIGHT=1.8,HUMAN_SHOULDER_WIDTH=.46;
+  // Standard character proportions: feet at world y=0, 1.80 m overall height,
+  // and a 1.60 m player eye level. Shared by the player and standard walker zombies.
+  const HUMAN_HEIGHT=1.80,HUMAN_EYE_HEIGHT=1.60,HUMAN_CAPSULE_RADIUS=.40;
+  const ZOMBIE_HEIGHT=1.80,ZOMBIE_MIN_HEIGHT=1.75,ZOMBIE_MAX_HEIGHT=1.80,ZOMBIE_CAPSULE_RADIUS=.40,ZOMBIE_MODEL_HEIGHT=169;
+  const projectionScale=H/2;
   const player = {x:9.55,y:15.15,height:0,verticalVelocity:0,dir:0,health:100,ammo:8,reserve:64,score:0,walk:0,recoil:0,muzzle:0,damage:0,shootCD:0,reload:0,attackCD:0,sprint:false};
   let state='intro', wave=1, spawned=0, killed=0, waveTotal=0, spawnTimer=0, transition=0, enemies=[], keys={}, pointer={locked:false}, firing=false, reloading=false, meleeTimer=0, frame=0, lastTime=0, gamepads=new Map(), lookTouch=null, moveTouch=null, touchFire=false, touchADS=false, touchRun=false, activeGamepad=null, controllerBrand=null, controllerToastTimer=null, interactHold=false, hitTimeout;
   const FOV=.66, planeScale=Math.tan(FOV/2), zBuffer=new Float32Array(W), TAU=Math.PI*2;
@@ -59,7 +63,7 @@
     if(target){const head=Math.abs(normAngle(Math.atan2(target.y-player.y,target.x-player.x)-player.dir))<.025;damageEnemy(target,head?100:52);if(head)showNotice('HEADSHOT',700);}if(player.ammo===0&&player.reserve>0)showNotice('LAST ROUND',600);updateHUD();}
   const ammoCache={x:10.1,y:14.25};
   const zombieObstacles=[{x:ammoCache.x,y:ammoCache.y,r:.62}];
-  const zombieRadius=HUMAN_CAPSULE_RADIUS,GROUND_GRAVITY=18;
+  const GROUND_GRAVITY=18;
   let aimHeld=false, padFire=false;
   function interact(){if(state!=='playing')return;const d=Math.hypot(player.x-ammoCache.x,player.y-ammoCache.y);if(d<2.1){if(player.score>=250&&player.reserve<100){player.score-=250;player.reserve=Math.min(100,player.reserve+32);showNotice('FIELD AMMO ACQUIRED  −250',1300);updateHUD();}else showNotice(player.reserve>=100?'AMMO POUCH FULL':'NEED 250 SALVAGE',850);}else showNotice('NO SUPPLIES IN REACH',700);}
   window.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)interact();});
@@ -126,7 +130,7 @@
   }
   function canMove(x,y,r=.2){return !solid(x-r,y-r)&&!solid(x+r,y-r)&&!solid(x-r,y+r)&&!solid(x+r,y+r);}
   function moveEntity(entity,dx,dy,r=.2){if(canMove(entity.x+dx,entity.y,r))entity.x+=dx;if(canMove(entity.x,entity.y+dy,r))entity.y+=dy;}
-  function zombiePositionOpen(x,y,r=zombieRadius){
+  function zombiePositionOpen(x,y,r=ZOMBIE_CAPSULE_RADIUS){
     if(!canMove(x,y,r))return false;
     return zombieObstacles.every(o=>Math.hypot(x-o.x,y-o.y)>=o.r+r);
   }
@@ -195,7 +199,7 @@
   }
   function update(dt){
     frame++;pollGamepad(dt);applyGroundPhysics(player,dt,HUMAN_HEIGHT);
-    for(const z of enemies)applyGroundPhysics(z,dt,HUMAN_HEIGHT);
+    for(const z of enemies)applyGroundPhysics(z,dt,ZOMBIE_HEIGHT);
     if(state!=='playing')return;
     player.shootCD=Math.max(0,player.shootCD-dt);player.muzzle=Math.max(0,player.muzzle-dt);player.recoil=Math.max(0,player.recoil-dt*3.8);player.damage=Math.max(0,player.damage-dt*1.6);player.attackCD=Math.max(0,player.attackCD-dt);meleeTimer=Math.max(0,meleeTimer-dt);
     const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(player.padForward||0)+(moveTouch?-moveTouch.dy:0);
@@ -221,7 +225,7 @@
       const x=p[0],y=p[1],tx=Math.floor(x),ty=Math.floor(y);
       if(tx<0||ty<0||tx>=MW||ty>=MH||flow[ty*MW+tx]<0||!zombiePositionOpen(x,y))return false;
       if(Math.hypot(x-player.x,y-player.y)<minDistance)return false;
-      return enemies.every(z=>z.dead||Math.hypot(x-z.x,y-z.y)>=zombieRadius*2+.1);
+      return enemies.every(z=>z.dead||Math.hypot(x-z.x,y-z.y)>=ZOMBIE_CAPSULE_RADIUS*2+.1);
     };
     let choices=preferred.filter(p=>valid(p,6));
     if(!choices.length)choices=allOpen.filter(p=>valid(p,6));
@@ -230,7 +234,8 @@
     if(!choices.length)return false;
     const p=choices[(Math.random()*choices.length)|0];
     const limping=Math.random()<.40;
-    enemies.push({x:p[0],y:p[1],height:0,verticalVelocity:0,hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random(),limping,injuredLeg:limping&&(Math.random()<.5?'left':'right')});
+    const height=ZOMBIE_MIN_HEIGHT+(ZOMBIE_MAX_HEIGHT-ZOMBIE_MIN_HEIGHT)*Math.random();
+    enemies.push({x:p[0],y:p[1],height:0,verticalVelocity:0,hp:100,attack:Math.random(),phase:Math.random()*8,flash:0,dead:false,fade:0,type:Math.random(),limping,injuredLeg:limping&&(Math.random()<.5?'left':'right'),modelHeight:height});
     return true;
   }
   function drawWorld(){
@@ -264,7 +269,7 @@
     ctx.fillStyle='#08090714';for(let y=2;y<H;y+=4)ctx.fillRect(0,y,W,1);
     const shade=ctx.createRadialGradient(W/2,H*.48,110,W/2,H*.48,620);shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#030403a8');ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
   }
-  const previewZombies=[{x:8.3,y:9.1,hp:100,phase:1.2,type:.2,dead:false,limping:true,injuredLeg:'left'},{x:12.4,y:8.4,hp:100,phase:4.7,type:.8,dead:false,limping:false},{x:6.4,y:5.9,hp:100,phase:3.1,type:.5,dead:false,limping:true,injuredLeg:'right'}];
+  const previewZombies=[{x:8.3,y:9.1,hp:100,phase:1.2,type:.2,dead:false,limping:true,injuredLeg:'left',modelHeight:1.75},{x:12.4,y:8.4,hp:100,phase:4.7,type:.8,dead:false,limping:false,modelHeight:1.80},{x:6.4,y:5.9,hp:100,phase:3.1,type:.5,dead:false,limping:true,injuredLeg:'right',modelHeight:1.78}];
   function drawProps(dirX,dirY,viewPlane){
     const dx=ammoCache.x-player.x,dy=ammoCache.y-player.y,forward=dx*dirX+dy*dirY,side=dx*(-dirY)+dy*dirX;if(forward<=.25)return;const cameraX=side/(forward*viewPlane),sx=W/2+cameraX*W/2,sz=Math.floor(sx),wall=zBuffer[clamp(sz,0,W-1)];if(forward>wall+.2||Math.abs(cameraX)>1.2)return;
     const h=H*.55/forward,w=h*.82,y=horizon+h*.27;ctx.save();ctx.translate(sx,y);ctx.scale(w/100,h/100);ctx.globalAlpha=clamp(1-forward/18,.25,1);
@@ -275,7 +280,7 @@
     const sorted=list.filter(z=>!z.dead||state==='intro');for(const z of sorted)z.depth=(z.x-player.x)*dirX+(z.y-player.y)*dirY;sorted.sort((a,b)=>b.depth-a.depth);
     for(const z of sorted){
       const dx=z.x-player.x,dy=z.y-player.y,side=dx*(-dirY)+dy*dirX,cameraX=side/(z.depth*viewPlane);if(z.depth<=.12||Math.abs(cameraX)>1.6)continue;
-      const sx=W/2+cameraX*W/2,sh=H*HUMAN_HEIGHT/z.depth,footY=horizon+H/(2*z.depth)-(z.height||0)*H/z.depth,sw=sh*.62;
+      const sx=W/2+cameraX*W/2,modelHeight=z.modelHeight||ZOMBIE_HEIGHT,sh=H*modelHeight/z.depth,feetWorldY=(z.height||0),footY=horizon+(HUMAN_EYE_HEIGHT-feetWorldY)*H/z.depth,sw=sh*.62;
       z.facing=Math.atan2(dy,dx);drawVolumetricZombie(z,sx,footY,sw,sh,dirX,dirY,z.depth);
     }
   }
