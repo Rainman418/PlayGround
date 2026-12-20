@@ -123,10 +123,22 @@ for(let i=0;i<190;i++){
  const count=4+Math.floor(rand()*4);
  for(let j=0;j<count;j++){const leaf=makeMesh(new THREE.ConeGeometry(.15+rand()*.12,.9+rand()*.6,5),j%3===0?materials.moss:materials.leaf2,group);leaf.position.set((rand()-.5)*.5,.3+rand()*.2,(rand()-.5)*.5);leaf.rotation.z=(rand()-.5)*1.4;leaf.rotation.x=(rand()-.5)*1.4;leaf.castShadow=true;}
 }
-for(let i=0;i<18;i++){
- const x=(rand()-.5)*25,z=(rand()-.5)*56;if(Math.abs(x)<4&&z>-23&&z<21)continue;
- const mushroom=makeMesh(new THREE.SphereGeometry(.18,8,6),mat('#eebf83',.5,0,{emissive:'#ae5638',emissiveIntensity:.7}));mushroom.position.set(x,.25,z);mushroom.scale.y=.5;
- const stem=makeMesh(new THREE.CylinderGeometry(.035,.05,.22,6),mat('#c5b88e'));stem.position.set(x,.11,z);
+// Trail-edge mushrooms glow softly without spilling onto the playable dirt path.
+for(let i=0;i<26;i++){
+ const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
+ p.addScaledVector(n,(i%2?1:-1)*(3.25+rand()*1.15));
+ const group=new THREE.Group();group.position.set(p.x,0,p.z);forest.add(group);
+ const capMat=i%4===0?materials.cyanGlow:mat('#e3a85f',.46,0,{emissive:'#b66a45',emissiveIntensity:.38});
+ const stem=makeMesh(new THREE.CylinderGeometry(.055,.09,.28+rand()*.16,7),mat('#d4c8a4',.8),group);stem.position.y=.14;
+ const cap=makeMesh(new THREE.SphereGeometry(.18+rand()*.09,9,6,0,Math.PI*2,0,Math.PI*.58),capMat,group);cap.position.y=.34;cap.scale.y=.48;setShadow(cap,false);
+}
+// Small clustered wildflowers add color and help break up the mossy forest floor.
+for(let i=0;i<72;i++){
+ const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
+ p.addScaledVector(n,(i%2?1:-1)*(3.7+rand()*4));
+ const flower=new THREE.Group();flower.position.set(p.x,.02,p.z);forest.add(flower);
+ const petalMat=mat(['#d9a0c6','#d8cf83','#b9a1df','#b7d8a0'][i%4],.58,0,{emissive:['#8e4f78','#77703c','#66568a','#587951'][i%4],emissiveIntensity:.12});
+ for(let j=0;j<4;j++){const stem=makeMesh(new THREE.CylinderGeometry(.018,.025,.18+rand()*.22,5),mat('#6f8356',.9),flower);const a=j/4*Math.PI*2;stem.position.set(Math.cos(a)*.09,.12,Math.sin(a)*.09);stem.rotation.z=Math.cos(a)*.25;stem.rotation.x=-Math.sin(a)*.25;const petal=makeMesh(new THREE.SphereGeometry(.055,6,5),petalMat,flower);petal.position.set(Math.cos(a)*.12,.25+rand()*.12,Math.sin(a)*.12);petal.scale.set(1,.38,1)}
 }
 // Warm sunshafts as translucent tapered volumes, angled down through the canopy.
 for(let i=0;i<11;i++){
@@ -247,6 +259,15 @@ const cloudMat=new THREE.MeshStandardMaterial({color:'#d9e7dc',roughness:1,trans
 for(let i=0;i<37;i++){
  const cloud=new THREE.Group();skyWorld.add(cloud);const x=(rand()-.5)*150,z=(rand()-.5)*120;
  for(let j=0;j<4;j++){const puff=makeMesh(new THREE.SphereGeometry(1,10,8),cloudMat,cloud);puff.position.set((rand()-.5)*8,rand()*1.8,(rand()-.5)*5);puff.scale.set(3+rand()*4,1.1+rand()*1.6,2+rand()*3)}cloud.position.set(x,-24+rand()*4,z);
+}
+// Lightweight fireflies and drifting spores stay in the forest realm and are intentionally sparse on mobile.
+const forestMotes=[];
+const forestMoteCount=isMobileQuality?70:130;
+for(let i=0;i<forestMoteCount;i++){
+ const moteMat=new THREE.MeshBasicMaterial({color:i%5===0?'#ffd98a':'#96dfbd',transparent:true,opacity:i%5===0?.82:.48,depthWrite:false});
+ const mote=makeMesh(new THREE.SphereGeometry(i%5===0?.055:.035,5,4),moteMat,forest);
+ const x=(rand()-.5)*70,z=(rand()-.5)*125,y=.5+rand()*9;
+ mote.position.set(x,y,z);forestMotes.push({mesh:mote,phase:rand()*Math.PI*2,speed:.18+rand()*.42,baseY:y,baseX:x,baseZ:z,drift:.4+rand()*1.15});
 }
 // A few loose, glowing motes drift above the ruins.
 const motes=[];for(let i=0;i<90;i++){
@@ -498,11 +519,11 @@ function updateCinematic(dt){
  if(t<9){camera.position.lerp(new THREE.Vector3(7.8,4.6,-61),1-Math.exp(-dt*2.2));camera.lookAt(portalRig.position.clone().add(V(0,-.2,.2)))}else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(3+Math.sin(orbit)*9.2,5.4,-72+Math.cos(orbit)*3.2),1-Math.exp(-dt*1.7));camera.lookAt(portalRig.position.clone().add(V(0,-1.8,.1)))}else if(t<24){camera.position.lerp(new THREE.Vector3(3,4.8,-67-(t-17)*.38),1-Math.exp(-dt*2.6));camera.lookAt(portalRig.position.clone().add(V(0,-1.55,.1)))}else{camera.position.lerp(new THREE.Vector3(3,5.1,-65+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(portalRig.position.clone().add(V(0,-1.6,.1)))}
  if(t>=duration)finishCinematic();
 }
-function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
+function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;forestMotes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*m.drift;m.mesh.position.x=m.baseX+Math.sin(elapsed*m.speed*.37+m.phase)*m.drift*.75;m.mesh.position.z=m.baseZ+Math.cos(elapsed*m.speed*.31+m.phase)*m.drift*.55});motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
 function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
 forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17261e',.021);scene.background=new THREE.Color('#17261e');ui.prompt.classList.remove('visible');
-window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+window.addEventListener('resize',()=>{const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.7));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
 function updateActionHud(){
  const now=performance.now();
  for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button)button.classList.toggle('disabled',remaining>0);if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
