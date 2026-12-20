@@ -157,24 +157,93 @@ for(let i=0;i<11;i++){
  beam.position.set(-22+i*4.4,11,-16+(i%3)*13);beam.rotation.z=(rand()-.5)*.38;beam.rotation.x=(rand()-.5)*.24;forest.add(beam);
 }
 
-// Three handmade companions. Each character has a simple swinging rig for a lively silhouette.
+// Three handcrafted adventurers. Clothing, packs, hats and effects are visual-only; all rig motion stays unchanged.
 function makeCharacter(name,coat,hair,accent){
  const root=new THREE.Group(), rig=new THREE.Group();root.add(rig);
- const coatMat=mat(coat,.85), skin=mat('#d6a77e'), hairMat=mat(hair), boot=mat('#302b26'), scarf=mat(accent,.72);
- const torso=makeMesh(new THREE.CapsuleGeometry(.34,.62,4,8),coatMat,rig);torso.position.y=1.13;torso.castShadow=true;
- const head=new THREE.Group();head.position.y=1.92;rig.add(head);
- const face=makeMesh(new THREE.SphereGeometry(.255,12,10),skin,head);face.scale.set(.85,1.04,.83);face.position.z=-.025;
- const hairCap=makeMesh(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI*.56),hairMat,head);hairCap.position.y=.065;hairCap.scale.set(1,1,.95);
- const eyeMat=new THREE.MeshBasicMaterial({color:'#211e18'});
- for(const x of [-.085,.085]){const eye=makeMesh(new THREE.SphereGeometry(.022,6,6),eyeMat,head);eye.position.set(x,.015,-.235)}
- const neck=makeMesh(new THREE.CylinderGeometry(.105,.12,.17,8),skin,rig);neck.position.y=1.69;
- const scarfMesh=makeMesh(new THREE.CapsuleGeometry(.35,.07,3,7),scarf,rig);scarfMesh.position.set(0,1.51,-.015);scarfMesh.rotation.z=.12;
+ const skin=mat('#d6a77e'), hairMat=mat(hair,.92), eyeMat=new THREE.MeshBasicMaterial({color:'#211e18'});
  const arms=[],legs=[];
+ const jackson=name==='JACKSON', james=name==='JAMES', sarah=name==='SARAH';
+ const jacketMat=mat(jackson?'#596d43':james?'#30343a': '#742f2f',.82);
+ const pantsMat=mat(jackson?'#252c28':james?'#17191c':'#28252a',.88);
+ const leatherMat=mat(jackson?'#70452b':james?'#30302d':'#66402a',.68);
+ const darkLeather=mat('#2d2924',.74);
+ const bootMat=mat(jackson?'#513421':james?'#272421':'#573927',.82);
+
+ const torso=makeMesh(new THREE.CapsuleGeometry(james?.38:.34,james?.62:.72,5,8),jacketMat,rig);torso.position.y=1.13;torso.scale.set(james?1.08:1,.96,1);setShadow(torso);
+ // Weathered tunic panels and visible leather straps.
  for(const side of [-1,1]){
-  const arm=new THREE.Group();arm.position.set(side*.39,1.36,0);rig.add(arm);const upper=makeMesh(new THREE.CapsuleGeometry(.11,.42,3,6),coatMat,arm);upper.position.y=-.2;upper.rotation.z=side*-.13;const hand=makeMesh(new THREE.SphereGeometry(.105,8,6),skin,arm);hand.position.set(side*-.015,-.48,-.01);arms.push(arm);
-  const leg=new THREE.Group();leg.position.set(side*.17,.76,0);rig.add(leg);const pants=makeMesh(new THREE.CapsuleGeometry(.14,.44,3,6),side<0?mat('#323a32'):mat('#3d4138'),leg);pants.position.y=-.27;const shoe=makeMesh(new THREE.BoxGeometry(.2,.13,.35),boot,leg);shoe.position.set(0,-.51,-.08);legs.push(leg);
+  const panel=makeMesh(new THREE.BoxGeometry(.025,.58,.018),leatherMat,rig);panel.position.set(side*.24,1.13,-.31);panel.rotation.z=side*.07;setShadow(panel,false);
  }
- const pack=makeMesh(new THREE.BoxGeometry(.43,.5,.21),mat('#6a543b'),rig);pack.position.set(0,1.23,.29);
+ const belt=makeMesh(new THREE.TorusGeometry(.355,.025,5,16,Math.PI),darkLeather,rig);belt.position.set(0,.79,-.02);belt.rotation.x=Math.PI/2;belt.rotation.z=Math.PI;setShadow(belt,false);
+
+ const head=new THREE.Group();head.position.y=1.92;rig.add(head);
+ const face=makeMesh(new THREE.SphereGeometry(.255,12,10),skin,head);face.scale.set(.85,1.04,.83);face.position.z=-.025;setShadow(face);
+ for(const x of [-.085,.085]){const eye=makeMesh(new THREE.SphereGeometry(.022,6,6),eyeMat,head);eye.position.set(x,.015,-.235)}
+ const hairCap=makeMesh(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI*.56),hairMat,head);hairCap.position.y=.065;hairCap.scale.set(1,1,.95);setShadow(hairCap,false);
+
+ if(sarah){
+  for(const side of [-1,1]){const lock=makeMesh(new THREE.CapsuleGeometry(.045,.38,3,6),hairMat,head);lock.position.set(side*.19,-.14,-.08);lock.rotation.z=side*.22;lock.rotation.x=.12;setShadow(lock,false)}
+ }
+ if(james){
+  const hood=makeMesh(new THREE.SphereGeometry(.34,12,9,0,Math.PI*2,0,Math.PI*.82),jacketMat,rig);hood.position.set(0,1.86,-.02);hood.scale.set(1.05,1.15,.95);setShadow(hood,false);
+  const hoodOpening=makeMesh(new THREE.CircleGeometry(.205,12),mat('#17191c',.9),rig);hoodOpening.position.set(0,1.90,-.275);hoodOpening.rotation.x=0;
+ }
+ if(jackson){
+  const hatBrim=makeMesh(new THREE.CylinderGeometry(.48,.48,.045,18),mat('#59402c',.88),rig);hatBrim.position.set(0,2.18,-.02);hatBrim.scale.set(1.18,.55,.86);setShadow(hatBrim);
+  const hatCrown=makeMesh(new THREE.CylinderGeometry(.25,.31,.22,12),mat('#64462f',.88),rig);hatCrown.position.set(0,2.28,-.02);hatCrown.scale.z=.9;setShadow(hatCrown);
+  const hatBand=makeMesh(new THREE.CylinderGeometry(.312,.312,.035,12),leatherMat,rig);hatBand.position.set(0,2.22,-.02);setShadow(hatBand,false);
+ }
+ if(sarah){
+  const hood=makeMesh(new THREE.SphereGeometry(.35,12,9,0,Math.PI*2,0,Math.PI*.72),jacketMat,rig);hood.position.set(0,1.90,-.04);hood.scale.set(1.08,1.12,.95);setShadow(hood,false);
+ }
+
+ const neck=makeMesh(new THREE.CylinderGeometry(.105,.12,.17,8),skin,rig);neck.position.y=1.69;
+ for(const side of [-1,1]){
+  const armMat=james?darkLeather:jacketMat;
+  const arm=new THREE.Group();arm.position.set(side*.39,1.36,0);rig.add(arm);
+  const upper=makeMesh(new THREE.CapsuleGeometry(james?.13:.11,james?.48:.42,3,6),armMat,arm);upper.position.y=-.2;upper.rotation.z=side*-.13;setShadow(upper);
+  const cuff=makeMesh(new THREE.CylinderGeometry(.115,.12,.13,8),james?darkLeather:leatherMat,arm);cuff.position.set(0,-.43,0);setShadow(cuff,false);
+  const hand=makeMesh(new THREE.SphereGeometry(.105,8,6),skin,arm);hand.position.set(side*-.015,-.54,-.01);setShadow(hand);
+  arms.push(arm);
+  const leg=new THREE.Group();leg.position.set(side*.17,.76,0);rig.add(leg);
+  const pants=makeMesh(new THREE.CapsuleGeometry(james?.16:.14,james?.48:.44,3,6),pantsMat,leg);pants.position.y=-.27;setShadow(pants);
+  const shoe=makeMesh(new THREE.BoxGeometry(james?.24:.22,james?.16:.14,james?.38:.35),bootMat,leg);shoe.position.set(0,-.55,-.08);shoe.rotation.x=.04;setShadow(shoe);
+  for(let lace=0;lace<3;lace++){const laceMesh=makeMesh(new THREE.BoxGeometry(.12,.012,.018),mat('#b08a5f',.8),leg);laceMesh.position.set(0,-.48-lace*.035,-.245);laceMesh.rotation.z=.25+lace*.18}
+  legs.push(leg);
+ }
+
+ // Crossed leather backpack straps.
+ for(const side of [-1,1]){const strap=makeMesh(new THREE.BoxGeometry(.055,.72,.022),leatherMat,rig);strap.position.set(side*.19,1.28,-.335);strap.rotation.z=side*.16;setShadow(strap,false)}
+ const packMat=mat(jackson?'#67472f':james?'#302e29':'#68412d',.78);
+ const pack=makeMesh(new THREE.BoxGeometry(jackson?.48:james?.46:.50,jackson?.54:.50,james?.26:.24),packMat,rig);pack.position.set(0,1.23,.31);setShadow(pack);
+ for(let band=0;band<2;band++){const bandMesh=makeMesh(new THREE.BoxGeometry(.56,.045,.03),darkLeather,rig);bandMesh.position.set(0,1.06+band*.31,.445);setShadow(bandMesh,false)}
+
+ if(jackson||sarah){
+  const bedrollMat=mat(jackson?'#7a6848': '#815846',.92);
+  const bedroll=makeMesh(new THREE.CylinderGeometry(.14,.14,.62,10),bedrollMat,rig);bedroll.position.set(0,1.72,.36);bedroll.rotation.z=Math.PI/2;setShadow(bedroll);
+  for(const side of [-1,1]){const tie=makeMesh(new THREE.TorusGeometry(.145,.018,5,12),darkLeather,rig);tie.position.set(side*.18,1.72,.36);tie.rotation.y=Math.PI/2}
+ }
+
+ if(jackson){
+  const lantern=new THREE.Group();lantern.position.set(.48,.78,.43);rig.add(lantern);
+  const frame=makeMesh(new THREE.TorusGeometry(.12,.018,6,12),mat('#4d3827',.75),lantern);frame.scale.y=1.25;
+  const glow=makeMesh(new THREE.SphereGeometry(.075,8,6),mat('#ffd27a',.32,0,{emissive:'#ff9d27',emissiveIntensity:2.4}),lantern);glow.position.z=.01;setShadow(glow,false);
+  const lanternLight=new THREE.PointLight('#ffad45',1.1,4,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
+ }
+ if(james){
+  const lantern=new THREE.Group();lantern.position.set(.48,.82,.43);rig.add(lantern);
+  const frame=makeMesh(new THREE.TorusGeometry(.12,.018,6,12),mat('#252b31',.75),lantern);frame.scale.y=1.25;
+  const flame=makeMesh(new THREE.ConeGeometry(.09,.22,8),mat('#63baff',.25,0,{emissive:'#168cff',emissiveIntensity:2.8}),lantern);flame.position.y=.01;flame.rotation.z=.1;setShadow(flame,false);
+  const lanternLight=new THREE.PointLight('#4aaaff',1.2,4,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
+ }
+ if(sarah){
+  const staff=new THREE.Group();staff.position.set(.48,1.15,.43);staff.rotation.z=-.08;rig.add(staff);
+  const shaft=makeMesh(new THREE.CylinderGeometry(.035,.055,2.05,8),mat('#6a4429',.78),staff);shaft.position.y=.18;setShadow(shaft);
+  for(let wrap=0;wrap<3;wrap++){const vine=makeMesh(new THREE.TorusGeometry(.07,.012,5,10),mat('#4f5a32',.88),staff);vine.position.y=.38+wrap*.26;vine.rotation.x=Math.PI/2}
+  const crystal=makeMesh(new THREE.OctahedronGeometry(.13,0),materials.lilac,staff);crystal.position.y=1.28;crystal.scale.y=1.45;setShadow(crystal,false);
+  const staffLight=new THREE.PointLight('#9b72ff',1.4,4,2);staffLight.position.set(.48,2.43,.43);rig.add(staffLight);
+ }
+
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
  return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat};
 }
