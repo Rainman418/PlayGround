@@ -56,13 +56,12 @@
     <div id="mobile-controls" class="mobile-controls">
       <div id="joystick-base" class="joystick-base" aria-label="Movement joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
       <div class="action-cluster">
-        <button class="touch-action jump" data-touch="jump">JUMP</button>
-        <button class="touch-action ads" data-touch="ads">ADS</button>
-        <button class="touch-action reload" data-touch="reload">RLD</button>
-        <button class="touch-action swap" data-touch="swap">SWP</button>
-        <button class="touch-action dodge" data-touch="dodge">DGE</button>
-        <button class="touch-action knife" data-touch="knife">KFN</button>
-        <button class="touch-action fire" data-touch="fire">FIRE</button>
+        <button class="touch-action attack" data-touch="attack" aria-label="Primary attack"><span>ATTACK</span></button>
+        <button class="touch-action jump-dodge" data-touch="dodge" aria-label="Jump or dodge"><span>JUMP</span><small>/ DODGE</small></button>
+        <button class="touch-action interact" data-touch="interact" aria-label="Interact"><span>INTERACT</span></button>
+        <button class="touch-action ability ability-1" data-touch="ability1" aria-label="Ability 1"><span>ABILITY 1</span><b class="cooldown" data-cooldown="1"></b></button>
+        <button class="touch-action ability ability-2" data-touch="ability2" aria-label="Ability 2"><span>ABILITY 2</span><b class="cooldown" data-cooldown="2"></b></button>
+        <button class="touch-action switch" data-touch="switch" aria-label="Switch character"><span id="switch-character-name">JACKSON</span><small>SWITCH</small></button>
       </div>
     </div>
   </main>
