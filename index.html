@@ -48,12 +48,28 @@
       <div class="title-scroll">SCROLL TO EXPLORE <span>↓</span></div>
     </section>
     <section id="character-select" class="character-select hidden" aria-label="Choose your character">
-      <button class="character-choice" data-character="0">Play as Jackson</button>
-      <button class="character-choice" data-character="1">Play as James</button>
-      <button class="character-choice" data-character="2">Play as Sarah</button>
-      <div class="barrier-mode-choice" aria-label="Barrier mode">
-        <button class="character-choice" data-barrier-mode="party">Party barrier</button>
-        <button class="character-choice" data-barrier-mode="solo">Solo barrier</button>
+      <div class="character-select-copy">
+        <div class="eyebrow"><i></i> CHOOSE YOUR LEAD</div>
+        <h2>Who walks first?</h2>
+      </div>
+      <div class="character-cards">
+        <button class="character-card selected" data-character="0" aria-pressed="true">
+          <span class="character-index">01</span><strong>JACKSON</strong><small>Guns Specialist</small><em>Sidearm loadout</em>
+        </button>
+        <button class="character-card" data-character="1" aria-pressed="false">
+          <span class="character-index">02</span><strong>JAMES</strong><small>Sword Specialist</small><em>Blade loadout</em>
+        </button>
+        <button class="character-card" data-character="2" aria-pressed="false">
+          <span class="character-index">03</span><strong>SARAH</strong><small>Magic Specialist</small><em>Staff loadout</em>
+        </button>
+      </div>
+      <label class="nickname-field">NICKNAME<input id="nickname-input" type="text" maxlength="16" autocomplete="nickname" placeholder="Jackson" value=""></label>
+      <div class="character-select-actions">
+        <div class="barrier-mode-choice" aria-label="Barrier mode">
+          <button class="barrier-choice selected-mode" data-barrier-mode="party">Party barrier</button>
+          <button class="barrier-choice" data-barrier-mode="solo">Solo barrier</button>
+        </div>
+        <button id="start-adventure" class="primary-button">START ADVENTURE <span>↗</span></button>
       </div>
     </section>
     <section id="cinematic-ui" class="cinematic-ui hidden">

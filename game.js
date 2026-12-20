@@ -800,26 +800,57 @@ for(const button of document.querySelectorAll('[data-touch]')){
 }
 
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
-ui.start.addEventListener('click',()=>{ui.title.classList.add('hidden');ui.characterSelect.classList.remove('hidden');showToast('Choose who leads the journey')});
-ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.addEventListener('click',()=>{
-  const index=Number(button.dataset.character);
+ui.start.addEventListener('click',()=>{ui.title.classList.add('hidden');ui.characterSelect.classList.remove('hidden');ui.characterSelect.querySelector('[data-character="0"]')?.focus();showToast('Choose who leads the journey')});
+
+const nicknameInput=document.querySelector('#nickname-input');
+function selectCharacter(index){
   activeCharacterIndex=index;
   party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===index);c.root.rotation.y=state.yaw});
   syncActiveCharacterPosition();
-  ui.characterSelect.classList.add('hidden');
-  state.started=true;
-  ui.prompt.classList.remove('visible');
-  showToast(`${party[index].name} is leading — companions will follow`);
-}));
+  equipWeapon(index);
+  ui.characterSelect.querySelectorAll('[data-character]').forEach((card,i)=>{
+    card.classList.toggle('selected',i===index);card.setAttribute('aria-pressed',i===index?'true':'false');
+  });
+  if(nicknameInput&&(!nicknameInput.value||/^(Jackson|James|Sarah)$/i.test(nicknameInput.value)))nicknameInput.value=party[index].name;
+  ui.weaponName.textContent=weapons[index].name;
+}
+ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.addEventListener('click',()=>selectCharacter(Number(button.dataset.character))));
+selectCharacter(0);
 ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(button=>button.addEventListener('click',()=>{
   state.soloBarrier=button.dataset.barrierMode==='solo';
   showToast(state.soloBarrier?'Solo barrier mode selected':'Party barrier mode selected');
   ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(b=>b.classList.toggle('selected-mode',b===button));
 }));
+
+function validateAdventureSave(raw){
+  try{
+    const save=JSON.parse(raw);
+    return save?.version===1&&Number.isInteger(save.characterIndex)&&save.characterIndex>=0&&save.characterIndex<party.length&&typeof save.nickname==='string'&&Number.isInteger(save.weaponIndex)&&save.weaponIndex>=0&&save.weaponIndex<weapons.length&&save.location;
+  }catch(_){return false}
+}
+function saveAdventure(){
+  const nickname=nicknameInput?.value.trim()||party[activeCharacterIndex].name;
+  const save={version:1,nickname,characterIndex:activeCharacterIndex,characterId:party[activeCharacterIndex].name.toLowerCase(),weaponIndex:combatState.weaponIndex,location:'Mossglen Forest',progress:state.realm==='sky'?'sky':'forest',savedAt:Date.now()};
+  try{localStorage.setItem('thePortalSave',JSON.stringify(save));localStorage.removeItem('thePortalState')}catch(_){}
+}
+function startAdventure(){
+  const nickname=nicknameInput?.value.trim()||party[activeCharacterIndex].name;
+  if(nicknameInput)nicknameInput.value=nickname;
+  equipWeapon(activeCharacterIndex);
+  party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,54);c.tag.classList.toggle('active-character',i===activeCharacterIndex)});
+  syncActiveCharacterPosition();player.position.set(activeCharacter().root.position.x,0,54);state.yaw=0;state.realm='forest';state.started=true;
+  ui.characterSelect.classList.add('hidden');ui.title.classList.add('hidden');ui.prompt.classList.remove('visible');ui.combatHud.classList.remove('hidden');
+  saveAdventure();showToast(`${nickname} · ${weapons[activeCharacterIndex].name} equipped`);
+}
+document.querySelector('#start-adventure')?.addEventListener('click',startAdventure);
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',finishCinematic);
-ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering')});
-ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
+ui.continue.addEventListener('click',()=>{
+  let raw=null;try{raw=localStorage.getItem('thePortalSave')}catch(_){raw=null}
+  if(!validateAdventureSave(raw)){showToast('No compatible adventure save found');return}
+  ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering');
+});
+ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalSave');localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
 let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadInteractUntil=0,menuNavUntil=0;
@@ -849,6 +880,7 @@ function updateGamepad(dt){
     showControllerBanner('Controller Connected');gamepadState.lastActivityNotice=now;
   }
   const titleVisible=!ui.title.classList.contains('hidden');
+  const characterVisible=!ui.characterSelect.classList.contains('hidden');
   const arrivalVisible=!ui.arrival.classList.contains('hidden');
   const completeVisible=!ui.complete.classList.contains('hidden');
 
@@ -867,9 +899,16 @@ function updateGamepad(dt){
 
   if(state.paused){
     if(pressed(0)||pressed(9))togglePause();
-  }else if(titleVisible||arrivalVisible||completeVisible){
+  }else if(titleVisible||characterVisible||arrivalVisible||completeVisible){
     if(pressed(0)){
       if(titleVisible)ui.start.click();
+      else if(characterVisible){
+        const active=document.activeElement;
+        if(active?.matches('[data-character]'))selectCharacter(Number(active.dataset.character));
+        else if(active?.matches('[data-barrier-mode]'))active.click();
+        else if(active?.id==='nickname-input'){}
+        else document.querySelector('#start-adventure')?.click();
+      }
       else if(arrivalVisible)ui.continue.click();
       else if(completeVisible)ui.playAgain.click();
     }
@@ -877,7 +916,7 @@ function updateGamepad(dt){
     if(pressed(0)||pressed(9))(state.barrierCutscene?finishBarrierCutscene():finishCinematic());
   }
 
-  const activeScreen=state.paused?ui.pause:titleVisible?ui.title:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
+  const activeScreen=state.paused?ui.pause:titleVisible?ui.title:characterVisible?ui.characterSelect:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
   if(activeScreen&&now>menuNavUntil&&(pressed(12)||pressed(13)||pressed(14)||pressed(15))){
     menuNavUntil=now+220;
     const buttons=[...activeScreen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
