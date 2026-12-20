@@ -54,8 +54,16 @@
       <div class="complete-glyph">✧</div><div class="complete-label">CHAPTER ONE COMPLETE</div><h2>THE WORLD<br>BEYOND</h2><p>Jackson, James, and Sarah made it through.<br>But the island has only just begun to stir.</p><button id="play-again" class="text-button">START A NEW JOURNEY ↻</button>
     </section>
     <div id="mobile-controls" class="mobile-controls">
-      <div class="move-pad"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div>
-      <button id="mobile-run" class="run-button">RUN</button>
+      <div id="joystick-base" class="joystick-base" aria-label="Movement joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
+      <div class="action-cluster">
+        <button class="touch-action jump" data-touch="jump">JUMP</button>
+        <button class="touch-action ads" data-touch="ads">ADS</button>
+        <button class="touch-action reload" data-touch="reload">RLD</button>
+        <button class="touch-action swap" data-touch="swap">SWP</button>
+        <button class="touch-action dodge" data-touch="dodge">DGE</button>
+        <button class="touch-action knife" data-touch="knife">KFN</button>
+        <button class="touch-action fire" data-touch="fire">FIRE</button>
+      </div>
     </div>
   </main>
   <script type="module" src="game.js"></script>

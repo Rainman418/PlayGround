@@ -215,16 +215,19 @@ const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:fa
 window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state.cinematic)finishCinematic();if(e.code==='KeyE'&&state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic()});
 window.addEventListener('keyup',e=>{keys[e.code]=false;setInputMode('keyboard')});
 
-// Gamepad compatibility: standard mapping indices are shared across Xbox and PlayStation.
-const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null};
+// Unified keyboard, touch, and Gamepad API input layer.
+const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,leftStick:{lx:0,ly:0}};
 const controllerBanner=document.querySelector('#controller-banner');
 const promptKey=document.querySelector('#prompt .keycap');
 const controlsHint=document.querySelector('.controls-hint');
+const mobileControls=document.querySelector('#mobile-controls');
+
 function detectControllerType(gamepad){
-  const id=(`${gamepad?.id||''} ${gamepad?.mapping||''}`).toLowerCase();
+  const id=((`${gamepad?.id||''} ${gamepad?.mapping||''}`).toLowerCase());
   if(/dualshock|dualsense|sony|playstation|054c/.test(id))return 'playstation';
-  if(gamepad||/xbox|microsoft|045e|standard/.test(id))return 'xbox';
-  return 'keyboard';
+  if(/xbox|microsoft|xinput|045e/.test(id))return 'xbox';
+  // Generic standard Bluetooth/USB pads are most commonly Xbox-style layouts.
+  return gamepad?'xbox':'keyboard';
 }
 function showControllerBanner(text,disconnected=false){
   if(!controllerBanner)return;
@@ -237,45 +240,104 @@ function showControllerBanner(text,disconnected=false){
 function setInputMode(mode){
   const changed=gamepadState.type!==mode;
   gamepadState.type=mode;
-  if(promptKey){
-    promptKey.textContent=mode==='playstation'?'×':mode==='xbox'?'A':'E';
+  if(promptKey)promptKey.textContent=mode==='playstation'?'×':mode==='xbox'?'A':'E';
+  if(controlsHint&&changed){
+    if(mode==='playstation')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>R2</span> FIRE <i>·</i> <span>OPTIONS</span> PAUSE';
+    else if(mode==='xbox')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>RT</span> FIRE <i>·</i> <span>MENU</span> PAUSE';
+    else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN';
   }
-  if(controlsHint){
-    if(changed&&mode==='playstation')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>R2</span> ATTACK <i>·</i> <span>OPTIONS</span> PAUSE';
-    else if(changed&&mode==='xbox')controlsHint.innerHTML='<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>RT</span> ATTACK <i>·</i> <span>MENU</span> PAUSE';
-    else if(changed)controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN';
-  }
+  if(mobileControls)mobileControls.classList.toggle('controller-hidden',mode==='playstation'||mode==='xbox');
 }
 window.addEventListener('gamepadconnected',event=>{
   gamepadState.active=event.gamepad.index;
-  setInputMode(detectControllerType(event.gamepad));
-  showControllerBanner('Controller Connected');
+  const type=detectControllerType(event.gamepad);
+  setInputMode(type);
+  showControllerBanner(type==='playstation'?'PlayStation controller connected':'Xbox controller connected');
 });
 window.addEventListener('gamepaddisconnected',event=>{
   if(gamepadState.active===event.gamepad.index)gamepadState.active=null;
-  setInputMode(navigator.getGamepads?.().find(g=>g)?.id?detectControllerType(navigator.getGamepads().find(g=>g)): 'keyboard');
-  showControllerBanner('Controller Disconnected',true);
+  setInputMode('keyboard');
+  showControllerBanner('Controller disconnected',true);
 });
 function refreshGamepads(){
-  if(!navigator.getGamepads)return;
+  if(!navigator.getGamepads)return null;
   const pads=navigator.getGamepads();
   let pad=null;
   for(const candidate of pads){if(candidate?.connected){pad=candidate;break}}
   if(pad){
-    if(gamepadState.active!==pad.index){gamepadState.active=pad.index;setInputMode(detectControllerType(pad));showControllerBanner('Controller Connected')}
+    if(gamepadState.active!==pad.index){
+      gamepadState.active=pad.index;
+      const type=detectControllerType(pad);setInputMode(type);
+      showControllerBanner(type==='playstation'?'PlayStation controller connected':'Xbox controller connected');
+    }
   }else if(gamepadState.active!==null){
-    gamepadState.active=null;setInputMode('keyboard');showControllerBanner('Controller Disconnected',true);
+    gamepadState.active=null;setInputMode('keyboard');showControllerBanner('Controller disconnected',true);
   }
   return pad;
 }
+
+// Floating virtual joystick for the left half; full upward thrust enables sprint.
+const joystickBase=document.querySelector('#joystick-base');
+const joystickKnob=document.querySelector('#joystick-knob');
+const touchMove={x:0,y:0,run:false};
+let joystickPointer=null;
+function updateJoystick(e){
+  const rect=joystickBase.getBoundingClientRect();
+  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy;
+  const max=rect.width*.36,dist=Math.hypot(dx,dy);
+  if(dist>max){dx=dx/dist*max;dy=dy/dist*max}
+  joystickKnob.style.transform=`translate(${dx}px,${dy}px)`;
+  touchMove.x=Math.abs(dx/max)<.12?0:dx/max;
+  touchMove.y=Math.abs(dy/max)<.12?0:dy/max;
+  touchMove.run=dy/max<-.82;
+}
+joystickBase?.addEventListener('pointerdown',e=>{e.preventDefault();joystickPointer=e.pointerId;joystickBase.setPointerCapture?.(e.pointerId);updateJoystick(e);setTouchControlsVisible(true)});
+joystickBase?.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer)updateJoystick(e)});
+function releaseJoystick(e){if(e.pointerId===joystickPointer){joystickPointer=null;touchMove.x=touchMove.y=0;touchMove.run=false;joystickKnob.style.transform='translate(0,0)'}}
+joystickBase?.addEventListener('pointerup',releaseJoystick);joystickBase?.addEventListener('pointercancel',releaseJoystick);
+
+// Open-screen right-half touch drag looks smoothly and never intercepts action buttons.
+let touchLookPointer=null,lastTouchX=0,lastTouchY=0;
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.clientX>innerWidth*.5){e.preventDefault();touchLookPointer=e.pointerId;lastTouchX=e.clientX;lastTouchY=e.clientY;canvas.setPointerCapture?.(e.pointerId)}
+});
+canvas.addEventListener('pointermove',e=>{
+  if(touchLookPointer!==e.pointerId||state.cinematic)return;
+  const dx=e.clientX-lastTouchX,dy=e.clientY-lastTouchY;
+  state.yaw-=dx*.004;state.pitch=clamp(state.pitch-dy*.0028,-.72,.28);
+  lastTouchX=e.clientX;lastTouchY=e.clientY;
+});
+canvas.addEventListener('pointerup',e=>{if(touchLookPointer===e.pointerId)touchLookPointer=null});
+canvas.addEventListener('pointercancel',()=>{touchLookPointer=null});
+
 let dragging=false,lastX=0,lastY=0;
-window.addEventListener('pointerdown',()=>setInputMode('keyboard'),{passive:true});
-window.addEventListener('touchstart',()=>setInputMode('keyboard'),{passive:true});
-canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic)return;state.yaw-=e.clientX-lastX*.004;state.pitch=clamp(state.pitch-(e.clientY-lastY)*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
+function setTouchControlsVisible(show){
+  setInputMode('keyboard');
+  if(mobileControls&&show)mobileControls.classList.remove('controller-hidden');
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'){setInputMode('keyboard');dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId)}
+  if(e.pointerType==='touch'&&e.clientX>innerWidth*.5)setTouchControlsVisible(true);
+});
+canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic||e.pointerType==='touch')return;state.yaw-=e.clientX-lastX*.004;state.pitch=clamp(state.pitch-(e.clientY-lastY)*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
 canvas.addEventListener('pointerup',()=>{dragging=false});
-for(const button of document.querySelectorAll('[data-move]')){const d=button.dataset.move;const on=e=>{e.preventDefault();mobileMove[d]=true;button.setPointerCapture?.(e.pointerId)};const off=e=>{e.preventDefault();mobileMove[d]=false};button.addEventListener('pointerdown',on);button.addEventListener('pointerup',off);button.addEventListener('pointercancel',off)}
-const mobileRun=document.querySelector('#mobile-run');mobileRun.addEventListener('pointerdown',e=>{e.preventDefault();mobileMove.run=true});mobileRun.addEventListener('pointerup',()=>{mobileMove.run=false});mobileRun.addEventListener('pointercancel',()=>{mobileMove.run=false});
+
+// Touch action buttons map to the same lightweight in-game feedback used by controllers.
+for(const button of document.querySelectorAll('[data-touch]')){
+  button.addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();setTouchControlsVisible(true);
+    const action=button.dataset.touch;
+    if(action==='fire')showToast('Firing');
+    else if(action==='ads')showToast('ADS / Zoom');
+    else if(action==='reload')showToast('Reloading');
+    else if(action==='swap')showToast('Weapon swapped');
+    else if(action==='dodge')showToast('Dodge / Slide');
+    else if(action==='knife')showToast('Melee / Knife');
+    else if(action==='jump')showToast('Jump');
+  });
+}
+
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
 ui.start.addEventListener('click',()=>{state.started=true;ui.title.classList.add('hidden');ui.prompt.classList.remove('visible');showToast('Follow the moss trail north')});
 ui.skip.addEventListener('click',finishCinematic);
@@ -283,32 +345,35 @@ ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.
 ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
 ui.sound.addEventListener('click',()=>{state.muted=!state.muted;ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');ui.sound.innerHTML=state.muted?'♩ <span>MUTE</span>':'♫ <span>SOUND</span>'});
 
-let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0;
+let gamepadJumpUntil=0,gamepadDodgeUntil=0,gamepadAttackUntil=0,gamepadReloadUntil=0;
 function updateGamepad(dt){
- const pad=refreshGamepads();if(!pad)return;
- const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
- if(Math.abs(rx)>.12)state.yaw-=rx*dt*2.1;
- if(Math.abs(ry)>.12)state.pitch=clamp(state.pitch-ry*dt*.9,-.72,.28);
- const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
- if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;showToast('Jump')}
- if(pressed(1)&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;showToast('Dodge')}
- if((pad.buttons[7]?.value||0)>.18&&now>gamepadAttackUntil){gamepadAttackUntil=now+280;showToast('Attack')}
- if(pad.buttons[6]?.pressed)showToast('Aim / Focus');
- if(pressed(2)){if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();else showToast('Interact')}
- if(pressed(3))showToast('Switch weapon / character');
- if(pressed(4))showToast('L1 · Character power');
- if(pressed(5))showToast('R1 · Character special');
- if(pressed(9)&&!(gamepadState.previousButtons[9]===true)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
- for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
- gamepadState.leftStick={lx:Math.abs(lx)<.12?0:lx,ly:Math.abs(ly)<.12?0:ly};
+  const pad=refreshGamepads();if(!pad)return;
+  const lx=pad.axes[0]||0,ly=pad.axes[1]||0,rx=pad.axes[2]||0,ry=pad.axes[3]||0;
+  if(Math.abs(rx)>.12)state.yaw-=rx*dt*2.1;
+  if(Math.abs(ry)>.12)state.pitch=clamp(state.pitch-ry*dt*.9,-.72,.28);
+  const now=performance.now(),pressed=i=>pad.buttons[i]?.pressed&&!(gamepadState.previousButtons[i]===true);
+  if(pressed(0)&&now>gamepadJumpUntil){gamepadJumpUntil=now+220;showToast('Jump')}
+  if(pressed(1)&&now>gamepadDodgeUntil){gamepadDodgeUntil=now+260;showToast('Dodge / Slide')}
+  if((pad.buttons[7]?.value||0)>.18&&now>gamepadAttackUntil){gamepadAttackUntil=now+280;showToast('Firing')}
+  if((pad.buttons[6]?.value||0)>.18)showToast('ADS / Aim');
+  if(pressed(2)&&now>gamepadReloadUntil){gamepadReloadUntil=now+260;if(state.nearPortal&&!state.cinematic&&state.realm==='forest')startCinematic();else showToast('Reload / Interact')}
+  if(pressed(3))showToast('Swap weapon');
+  if(pressed(4))showToast(gamepadState.type==='playstation'?'L1 · Tactical / Grenade':'LB · Tactical / Grenade');
+  if(pressed(5))showToast(gamepadState.type==='playstation'?'R1 · Lethal / Special':'RB · Lethal / Special');
+  if(pressed(10))showToast('Melee / Knife');
+  if(pressed(11))showToast('Camera / Map action');
+  if(pressed(9)&&!(gamepadState.previousButtons[9]===true)){state.paused=!state.paused;showToast(state.paused?'Game paused':'Game resumed')}
+  for(let i=0;i<pad.buttons.length;i++)gamepadState.previousButtons[i]=pad.buttons[i]?.pressed||false;
+  gamepadState.leftStick={lx:Math.abs(lx)<.12?0:lx,ly:Math.abs(ly)<.12?0:ly};
 }
+
 function updateMovement(dt){
  if(!state.started||state.cinematic)return;
  updateGamepad(dt);const padMove=gamepadState.leftStick||{lx:0,ly:0};
- const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-padMove.ly;
- const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+padMove.lx;
+ const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-touchMove.y-padMove.ly;
+ const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+touchMove.x+padMove.lx;
  if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
- const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run)?9.2:5.2;
+ const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||(Math.abs(padMove.ly)>.82))?9.2:5.2;
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
  const length=Math.hypot(dx,dz)||1;player.position.x+=dx/length*speed*dt;player.position.z+=dz/length*speed*dt;
  if(state.realm==='forest'){player.position.x=clamp(player.position.x,-28,28);player.position.z=clamp(player.position.z,-31,30)}else{const d=Math.hypot(player.position.x,player.position.z);if(d>27){player.position.x*=27/d;player.position.z*=27/d}}
