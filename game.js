@@ -560,6 +560,30 @@ window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyC')combat
 
 // Unified keyboard, touch, and standard HTML5 Gamepad API input layer.
 const gamepadState={active:null,type:'keyboard',previousButtons:{},bannerTimer:null,leftStick:{lx:0,ly:0},touchOverride:false,blockHeld:false};
+
+// Standard gamepad axes and D-pad values must never be allowed to become page
+// scrolling/focus navigation.  This listener is intentionally passive and
+// prevents default browser behavior whenever a gamepad is actively supplying
+// stick or D-pad input.
+window.addEventListener('gamepadconnected',()=>{
+  window.addEventListener('keydown',gamepadScrollGuard,{capture:true,passive:false});
+  window.addEventListener('wheel',gamepadWheelGuard,{capture:true,passive:false});
+});
+function gamepadScrollGuard(e){
+  if(gamepadState.type==='playstation'||gamepadState.type==='xbox'||gamepadState.type==='generic'||gamepadState.active!==null){
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','PageUp','PageDown','Home','End'].includes(e.code)){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+}
+function gamepadWheelGuard(e){
+  if(gamepadState.type==='playstation'||gamepadState.type==='xbox'||gamepadState.type==='generic'||gamepadState.active!==null){
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
 const controllerBanner=document.querySelector('#controller-banner');
 const promptKey=document.querySelector('#prompt .keycap');
 const controlsHint=document.querySelector('.controls-hint');
@@ -668,7 +692,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){setInputMode('keyboard');dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId)}
   if(e.pointerType==='touch'&&e.clientX>innerWidth*.5)setTouchControlsVisible(true);
 });
-canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic||e.pointerType==='touch')return;state.yaw-=e.clientX-lastX*.004;state.pitch=clamp(state.pitch-(e.clientY-lastY)*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener('pointermove',e=>{if(!dragging||state.cinematic||e.pointerType==='touch')return;const dx=e.clientX-lastX,dy=e.clientY-lastY;state.yaw-=dx*.004;state.pitch=clamp(state.pitch-dy*.0025,-.72,.28);lastX=e.clientX;lastY=e.clientY});
 canvas.addEventListener('pointerup',()=>{dragging=false});
 
 // Shared touch/gamepad actions bind to the selected character and camera rig.
