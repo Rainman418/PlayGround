@@ -852,9 +852,9 @@ function updateGamepad(dt){
 
   const activeScreen=state.paused?ui.pause:titleVisible?ui.title:arrivalVisible?ui.arrival:completeVisible?ui.complete:null;
   if(activeScreen){
-    const vertical=dead(pad.axes[1]||0)+((pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0));
-    const horizontal=dead(pad.axes[0]||0)+((pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0));
-    if(now>menuNavUntil&&(Math.abs(vertical)>.55||Math.abs(horizontal)>.55||pressed(12)||pressed(13)||pressed(14)||pressed(15))){
+    const vertical=(pad.buttons[13]?.pressed?1:0)-(pad.buttons[12]?.pressed?1:0);
+    const horizontal=(pad.buttons[15]?.pressed?1:0)-(pad.buttons[14]?.pressed?1:0);
+    if(now>menuNavUntil&&(pressed(12)||pressed(13)||pressed(14)||pressed(15))){
       menuNavUntil=now+220;
       const buttons=[...activeScreen.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
       if(buttons.length){
@@ -862,9 +862,9 @@ function updateGamepad(dt){
         buttons.forEach(b=>b.classList.remove('controller-focus'));
         let index=buttons.indexOf(active);
         if(index<0)index=vertical>0||horizontal>0?0:buttons.length-1;
-        else if(Math.abs(vertical)>=.55||pad.buttons[12]?.pressed||pad.buttons[13]?.pressed)index=(index+(vertical>0?1:-1)+buttons.length)%buttons.length;
+        else if(vertical!==0)index=(index+(vertical>0?1:-1)+buttons.length)%buttons.length;
         else index=(index+(horizontal>0?1:-1)+buttons.length)%buttons.length;
-        buttons[index].focus();buttons[index].classList.add('controller-focus');
+        buttons[index].focus({preventScroll:true});buttons[index].classList.add('controller-focus');
       }
     }
   }
