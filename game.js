@@ -2,6 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js';
 
 const canvas = document.querySelector('#world');
@@ -11,7 +12,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -22,14 +23,20 @@ bloomComposer.renderToScreen = false;
 bloomComposer.addPass(new RenderPass(scene,camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth,window.innerHeight),
-  isMobileQuality?.28:.38,
-  .42,
-  .72
+  .45,
+  .32,
+  .85
 );
 bloomComposer.addPass(bloomPass);
 
 const finalComposer = new EffectComposer(renderer);
 finalComposer.addPass(new RenderPass(scene,camera));
+const bloomCompositePass = new ShaderPass(new THREE.ShaderMaterial({
+  uniforms:{tDiffuse:{value:null},tBloom:{value:bloomComposer.renderTarget2.texture}},
+  vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform sampler2D tDiffuse; uniform sampler2D tBloom; varying vec2 vUv; void main(){vec4 base=texture2D(tDiffuse,vUv); vec3 bloom=texture2D(tBloom,vUv).rgb; gl_FragColor=vec4(base.rgb+bloom,base.a);}`
+}));
+finalComposer.addPass(bloomCompositePass);
 const finalOutputPass = new OutputPass();
 finalComposer.addPass(finalOutputPass);
 
@@ -42,14 +49,18 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const damp=(a,b,k,dt)=>THREE.MathUtils.damp(a,b,k,dt);
 const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}};
 const rand=random(72191);
-const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+const mat=(color,roughness=.85,metalness=0,extra={})=>{
+  const material=new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+  if(material.emissiveIntensity>=.65&&material.emissive.getHex()!==0)emissiveMask.add(material);
+  return material;
+};
 const materials={
   bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
 };
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
-const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.camera.near=.5;sun.shadow.camera.far=145;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;scene.add(sun);
+const hemi=new THREE.HemisphereLight('#a9b5ed','#17152f',1.25);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,9);sun.target.position.set(0,0,-9);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=.5;sun.shadow.camera.far=125;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
@@ -277,10 +288,10 @@ const portalLight=new THREE.PointLight('#7186ff',16,28,1.55);portalLight.positio
 const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight.position.set(0,0,1);portalRig.add(portalInnerLight);
 
 // Twilight forest atmosphere: deep blue fog, cyan canopy light and projected god-rays.
-scene.fog=new THREE.FogExp2('#0d1a2e',.018);
-scene.background=new THREE.Color('#101d32');
-hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;
-sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,12);
+scene.fog=new THREE.FogExp2('#17152f',.016);
+scene.background=new THREE.Color('#111326');
+hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;
+sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);
 fill.color.set('#67aeca');fill.intensity=.92;
 ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);
 
@@ -458,9 +469,10 @@ function registerBloomTarget(root){
   root?.traverse?.(object=>{
     if(!object.isMesh||!object.material)return;
     const materials=Array.isArray(object.material)?object.material:[object.material];
-    if(materials.some(material=>material.emissive || material.isShaderMaterial || material.emissiveIntensity>0)){
+    const emissiveMaterials=materials.filter(material=>material.isShaderMaterial || (material.emissive && material.emissiveIntensity>=.65 && material.emissive.getHex()!==0));
+    if(emissiveMaterials.length){
       bloomTargets.push(object);
-      materials.forEach(material=>emissiveMask.add(material));
+      emissiveMaterials.forEach(material=>emissiveMask.add(material));
     }
   });
 }
@@ -506,9 +518,9 @@ const barrierLight=new THREE.PointLight('#65d8bb',0,12,2);barrierLight.position.
 
 // Consistent deep-dusk trailhead treatment.  The same twilight palette continues
 // across both sides of the barrier; the Magical Forest is revealed only after interaction.
-scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');
-hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;
-sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,12);
+scene.fog=new THREE.FogExp2('#17152f',.016);scene.background=new THREE.Color('#111326');
+hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;
+sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);
 fill.color.set('#67aeca');fill.intensity=.92;
 groundMat.color.set('#26372b');
 
@@ -1087,7 +1099,7 @@ function updateBarrierPrompt(){
 }
 function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic||state.nearBarrier)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
-forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#0d1a2e',.018);scene.background=new THREE.Color('#101d32');hemi.color.set('#a8b9d1');hemi.groundColor.set('#17263a');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,12);fill.color.set('#67aeca');fill.intensity=.92;ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);ui.prompt.classList.remove('visible');
+forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17152f',.016);scene.background=new THREE.Color('#111326');hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);fill.color.set('#67aeca');fill.intensity=.92;ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);ui.prompt.classList.remove('visible');
 function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
