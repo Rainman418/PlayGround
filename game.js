@@ -446,11 +446,9 @@ const classData=[
  {name:'MAGE',emblem:'✧',color:'#c17fe8',baseHealth:90,baseEnergy:140,baseDamage:26,skills:['Arcane Orb','Starburst','Astral Nova'],cooldowns:[5,9,14],costs:[10,22,32]}
 ];
 party.forEach((c,i)=>{c.level=1;c.levelCap=45;c.classId=i;c.skillDamage=classData[i].baseDamage});
-const abilities={1:{discovered:true,cooldownUntil:0,duration:8},2:{discovered:true,cooldownUntil:0,duration:12}};
+const abilities={1:{discovered:true,cooldownUntil:0,duration:8},2:{discovered:true,cooldownUntil:0,duration:12},3:{discovered:true,cooldownUntil:0,duration:10}};
 const combatState={weaponIndex:0,health:120,mana:100,potions:3,ammo:12,reserve:48,weaponCooldownUntil:0,blockHeld:false,aiming:false};
 const weapons=[{name:'GUN',cost:0,cooldown:.22},{name:'SWORD',cost:0,cooldown:.48},{name:'MAGIC STAFF',cost:6,cooldown:.72}];
-const quickSpells=[{name:'Snipe Shot',cost:12,cooldown:5},{name:'Piercing Round',cost:16,cooldown:8},{name:'Combat Roll',cost:0,cooldown:6}];
-const combatCooldowns=quickSpells.map(()=>0);
 const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 const spawnPositions=[-1.2,0,1.2];
@@ -680,10 +678,21 @@ canvas.addEventListener('pointerup',()=>{dragging=false});
 
 // Shared touch/gamepad actions bind to the selected character and camera rig.
 let attackHeld=false,attackRepeatUntil=0,interactHeld=false,interactRepeatUntil=0;
+function normalizeActiveResources(){
+  const active=activeCharacter(),klass=classData[active.classId];
+  const level=clamp(active.level||1,1,active.levelCap||45);
+  const maxHealth=klass.baseHealth+(level-1)*12;
+  const maxEnergy=klass.baseEnergy+(level-1)*4;
+  combatState.health=clamp(combatState.health,0,maxHealth);
+  combatState.mana=clamp(combatState.mana,0,maxEnergy);
+  active.skillDamage=klass.baseDamage+(level-1)*Math.ceil(klass.baseDamage*.055);
+}
 function switchCharacter(){
   activeCharacterIndex=(activeCharacterIndex+1)%party.length;
   party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===activeCharacterIndex);c.root.rotation.y=state.yaw});
   syncActiveCharacterPosition();
+  normalizeActiveResources();
+  updateActionHud();
   const name=activeCharacter().name;
   const switchName=document.querySelector('#switch-character-name');if(switchName)switchName.textContent=name;
   showToast(`${name} is active`);
@@ -760,9 +769,10 @@ function updateCombatEffects(dt,elapsed){
 function castQuickSpell(index){
   const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
   const name=klass.skills[index],cost=klass.costs[index],cooldown=klass.cooldowns[index];
-  if(combatCooldowns[index]>now){showToast(`${name} cooling down`);return}
+  const ability=abilities[index+1];
+  if(now<ability.cooldownUntil){showToast(`${name} cooling down`);return}
   if(combatState.mana<cost){showToast(`Not enough energy for ${name}`);return}
-  combatState.mana-=cost;combatCooldowns[index]=now+cooldown*1000;
+  combatState.mana-=cost;ability.cooldownUntil=now+cooldown*1000;
   active.pose.spell=Math.max(active.pose.spell,1);active.pose.attack=0;
   active.rig.rotation.z=index%2?-.12:.12;
   launchCombatEffects('spell',index);
@@ -1124,7 +1134,7 @@ function updateActionHud(dt=0){
  ui.combatHud?.classList.toggle('blocking',combatState.blockHeld);
 
  document.querySelectorAll('#spell-overlay [data-spell-button]').forEach((item,index)=>{
-  const remaining=Math.max(0,(combatCooldowns[index]-now)/1000);
+  const remaining=Math.max(0,(abilities[index+1].cooldownUntil-now)/1000);
   item.classList.toggle('cooling-down',remaining>0);
   item.classList.toggle('unavailable',combatState.mana<klass.costs[index]);
   item.dataset.remaining=remaining>0?Math.ceil(remaining):'';
