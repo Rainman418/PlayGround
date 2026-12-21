@@ -3,7 +3,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -24,8 +24,8 @@ const materials={
 };
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
-const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;scene.add(sun);
+const hemi=new THREE.HemisphereLight('#d8e6d2','#263b2d',1.55);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:1536, isMobileQuality?1024:1536);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;sun.shadow.radius=2;scene.add(sun);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
@@ -976,7 +976,7 @@ function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinemati
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
- state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8baea8',.0095);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
 }
@@ -1009,7 +1009,7 @@ function finishBarrierCutscene(){
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
   // Magical Forest visual restyle: deep moonlit blue shadows, cyan bioluminescence,
   // and violet atmosphere.  No terrain, collision, trigger, camera, or character values change.
-  scene.fog=new THREE.FogExp2('#08152e',.024);scene.background=new THREE.Color('#050d20');
+  scene.fog=new THREE.FogExp2('#09172f',.020);scene.background=new THREE.Color('#050d20');
   hemi.color.set('#9bafff');hemi.groundColor.set('#17122f');hemi.intensity=.92;
   sun.color.set('#88bde8');sun.intensity=2.75;sun.position.set(-34,54,-18);
   fill.color.set('#64d8d2');fill.intensity=1.32;groundMat.color.set('#10291f');
@@ -1053,7 +1053,7 @@ function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
  const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobile?1.25:1.7));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobile?1.25:1.5));
  renderer.setSize(width,height,false);
  camera.aspect=width/height;
  const landscape=width>=height;
