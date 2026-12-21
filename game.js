@@ -4,6 +4,7 @@ import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js';
+import { buildMagicalForest } from './magical-forest.js';
 
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -12,7 +13,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.22;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -23,9 +24,9 @@ bloomComposer.renderToScreen = false;
 bloomComposer.addPass(new RenderPass(scene,camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth,window.innerHeight),
-  .45,
-  .32,
-  .85
+  .56,
+  .5,
+  .78
 );
 bloomComposer.addPass(bloomPass);
 
@@ -81,7 +82,7 @@ const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#a9b5ed','#17152f',1.25);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,9);sun.target.position.set(0,0,-9);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=.5;sun.shadow.camera.far=125;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
-const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
+const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(16,22,34);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
 const forestGround=new THREE.Mesh(new THREE.PlaneGeometry(200,200),groundMat);forestGround.rotation.x=-Math.PI/2;forestGround.position.y=-.12;forestGround.receiveShadow=true;forest.add(forestGround);
@@ -92,22 +93,7 @@ const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;ret
 const pathPoints=[V(0,-.045,54),V(-3,-.04,38),V(-1,-.04,24),V(-5,-.04,12),V(1,-.04,3),V(5,-.04,-8),V(1,-.04,-19),V(0,-.04,-29),V(-2,-.04,-43),V(0,-.04,-58),V(3,-.04,-72)];
 const pathCurve=new THREE.CatmullRomCurve3(pathPoints);
 const pathGeo=new THREE.TubeGeometry(pathCurve,150,2.85,10,false);
-const path=makeMesh(pathGeo,mat('#756a50',1));path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;
-// Gravel, pebbles, rough soil and moss lie along the trail rather than in the camera/world story path.
-for(let i=0;i<230;i++){
-  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.tangentX===undefined?tangent.x:tangent.x).normalize();
-  const side=(rand()-.5)*5.2;p.addScaledVector(n,side);const r=.035+rand()*.11;
-  const pebble=makeMesh(new THREE.DodecahedronGeometry(r,0),i%5===0?materials.moss:i%3===0?materials.stone2:materials.stone);pebble.position.set(p.x,r*.45,p.z);pebble.scale.set(.8+rand()*.9,.45+rand()*.45,.7+rand()*.8);pebble.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);setShadow(pebble,false);
-}
-for(let i=0;i<28;i++){
-  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();p.addScaledVector(n,(i%2?1:-1)*(3.55+rand()*1.15));
-  const patch=makeMesh(new THREE.CircleGeometry(.25+rand()*1.1,10),i%3?materials.moss:mat('#5b5541',1));patch.position.set(p.x,.006,p.z);patch.rotation.x=-Math.PI/2;patch.rotation.z=rand()*Math.PI;
-}
-const pathEdgeMat=mat('#506045');
-for(const side of [-1,1]){
-  const points=[];for(let i=0;i<110;i++){const p=pathCurve.getPoint(i/109);const tangent=pathCurve.getTangent(i/109);const n=V(-tangent.z,0,tangent.x).normalize();points.push(p.addScaledVector(n,side*(3.05+Math.sin(i*.7)*.22)).add(V(0,.012,0)))}
-  const g=new THREE.BufferGeometry().setFromPoints(points);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:'#53634b',transparent:true,opacity:.72}));forest.add(l);
-}
+const path=makeMesh(pathGeo,mat('#756a50',1));path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;path.visible=false;
 // Curve-aware prop placement keeps every rock and fallen log outside the full walking lane.
 const pathDistance=(x,z)=>{let closest=Infinity;for(let j=0;j<220;j++){const p=pathCurve.getPoint(j/219);const d=Math.hypot(x-p.x,z-p.z);if(d<closest)closest=d}return closest};
 // Moss rocks establish a dense, readable forest edge.
@@ -124,94 +110,15 @@ for(let i=0;i<20;i++){
   const log=makeMesh(new THREE.CylinderGeometry(.13,.21,2.2+rand()*2.2,8),materials.barkLight);
   log.position.set(x,.26,z);log.rotation.set(0,rand()*Math.PI,Math.PI/2+(rand()-.5)*.25);setShadow(log);
 }
-// Ancient, gnarled trunks and twisting buttress roots form a dense canopy while preserving the central trail sightline.
-const trunkGeo=new THREE.CylinderGeometry(.28,.62,1,12,7,false);
-const crownGeo=new THREE.IcosahedronGeometry(1,2);
-for(let i=0;i<155;i++){
-  let angle, radius, x, z, attempt=0;
-  do{angle=rand()*Math.PI*2;radius=7+rand()*26;x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;attempt++}while(pathDistance(x,z)<7.2&&attempt<60);
-  if(pathDistance(x,z)<7.2)continue;
-  const h=10+rand()*12, trunk=makeMesh(trunkGeo,i%4===0?materials.barkLight:i%7===0?materials.barkDeep:materials.bark);
-  trunk.position.set(x,h/2-.1,z);trunk.scale.set(.72+rand()*.9,h,.72+rand()*.9);trunk.rotation.z=(rand()-.5)*.11;setShadow(trunk);
-
-  for(let rib=0;rib<7;rib++){
-    const a=rib/7*Math.PI*2, ribMesh=makeMesh(new THREE.CapsuleGeometry(.055,h*.72,3,5),rib%3?materials.barkLight:materials.barkDeep);
-    ribMesh.position.set(x+Math.cos(a)*(.72+rand()*.12),h*.52,z+Math.sin(a)*(.72+rand()*.12));ribMesh.scale.set(.7,1,.55);ribMesh.rotation.z=Math.cos(a)*(rand()-.5)*.10;ribMesh.rotation.x=Math.sin(a)*(rand()-.5)*.10;setShadow(ribMesh,false);
-  }
-
-  for(let rootIndex=0;rootIndex<5;rootIndex++){
-    const a=rootIndex/5*Math.PI*2+(rand()-.5)*.28, length=1.8+rand()*2.8;
-    const rx=x+Math.cos(a)*(.9+length*.42),rz=z+Math.sin(a)*(.9+length*.42);
-    if(pathDistance(rx,rz)<5.4)continue;
-    const root=makeMesh(new THREE.CapsuleGeometry(.11+rand()*.09,length,4,7),rootIndex%4===0?materials.moss:materials.bark);
-    root.position.set(rx,.22,rz);root.rotation.z=Math.cos(a)*1.04+(rand()-.5)*.12;root.rotation.x=-Math.sin(a)*1.04+(rand()-.5)*.12;setShadow(root,false);
-  }
-
-  if(i%3===0){
-    for(let mossIndex=0;mossIndex<3;mossIndex++){
-      const a=mossIndex/3*Math.PI*2+.4, mossPatch=makeMesh(new THREE.SphereGeometry(.28+rand()*.32,7,5),mossIndex%2?materials.mossGlow:materials.moss);
-      mossPatch.position.set(x+Math.cos(a)*.76,1.7+rand()*h*.38,z+Math.sin(a)*.76);mossPatch.scale.set(1.5,.35+rand()*.25,.7);setShadow(mossPatch,false);
-    }
-  }
-
-  const crownMat=[materials.leaf,materials.leaf2,materials.leaf3][Math.floor(rand()*3)];
-  for(let j=0;j<2+Math.floor(rand()*2);j++){
-    const crown=makeMesh(crownGeo,crownMat);const s=2.2+rand()*2.7;
-    crown.position.set(x+(rand()-.5)*3,h*.69+j*1.35+(rand()-.5),z+(rand()-.5)*3);crown.scale.set(s*1.25,s*.73,s);crown.rotation.set(rand()*.18,rand()*Math.PI*2,rand()*.12);setShadow(crown,false);
-  }
-}
 // Clear, gently flowing forest streams cross beneath simple wooden plank bridges.
 const streamCurve1=new THREE.CatmullRomCurve3([V(-14,-.04,48),V(-12,-.04,30),V(-9,-.04,10),V(-7,-.04,-12),V(-10,-.04,-34),V(-8,-.04,-68)]);
 const streamCurve2=new THREE.CatmullRomCurve3([V(12,-.04,-72),V(16,-.04,-50),V(10,-.04,-28),V(13,-.04,-8),V(18,-.04,14),V(15,-.04,44)]);
 const streamShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:{value:0}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; varying vec2 vUv; void main(){float ripple=sin(vUv.x*38.0+uTime*2.2)*sin(vUv.y*25.0-uTime*1.7);float edge=smoothstep(0.0,.13,vUv.x)*(1.0-smoothstep(.87,1.0,vUv.x));float glint=pow(max(0.0,ripple*.5+.5),7.0);vec3 c=mix(vec3(.10,.38,.42),vec3(.48,.82,.78),glint*.7);gl_FragColor=vec4(c,edge*(.62+.22*glint));}`});
-for(const curve of [streamCurve1,streamCurve2]){
-  const frames=curve.computeFrenetFrames(90,false);const positions=[],uvs=[],indices=[];
-  for(let i=0;i<=90;i++){
-    const p=curve.getPoint(i/90),n=frames.normals[i].clone().multiplyScalar(1.18).setY(0);
-    positions.push(p.x+n.x,.012,p.z+n.z,p.x-n.x,.012,p.z-n.z);uvs.push(i/90,0,i/90,1);
-  }
-  for(let i=0;i<90;i++){const b=i*2;indices.push(b,b+2,b+1,b+1,b+2,b+3)}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();const stream=makeMesh(geo,streamShader);stream.receiveShadow=true;
-}
 for(const crossing of [{t:.33,curve:streamCurve1},{t:.65,curve:streamCurve2}]){
   const p=crossing.curve.getPoint(crossing.t),tangent=crossing.curve.getTangent(crossing.t),angle=Math.atan2(tangent.x,tangent.z);
   const bridge=new THREE.Group();bridge.position.set(p.x,.12,p.z);bridge.rotation.y=angle;forest.add(bridge);
   for(let i=-2;i<=2;i++){const plank=makeMesh(new THREE.BoxGeometry(.82,.10,2.15),materials.barkLight,bridge);plank.position.set(i*.78,.02,0);plank.rotation.y=(rand()-.5)*.04;setShadow(plank);}
 }
-// Dense fern clusters and broad bushes frame only the two outer edges of the winding trail.
-for(let i=0;i<190;i++){
- const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
- const side=i%2?-1:1,offset=3.55+rand()*3.15;
- p.addScaledVector(n,side*offset);
- const x=p.x,z=p.z;
- if(pathDistance(x,z)<3.25)continue;
- const group=new THREE.Group();group.position.set(x,0,z);forest.add(group);
- const count=5+Math.floor(rand()*5);
- for(let j=0;j<count;j++){const leaf=makeMesh(new THREE.ConeGeometry(.16+rand()*.13,1+rand()*.65,5),j%3===0?materials.moss:j%3===1?materials.leaf:materials.leaf3,group);leaf.position.set((rand()-.5)*.65,.3+rand()*.25,(rand()-.5)*.65);leaf.rotation.z=(rand()-.5)*1.45;leaf.rotation.x=(rand()-.5)*1.45;leaf.castShadow=true;}
-}
-// Trail-edge mushrooms glow softly without spilling onto the playable dirt path.
-for(let i=0;i<26;i++){
- const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
- p.addScaledVector(n,(i%2?1:-1)*(3.25+rand()*1.15));
- const group=new THREE.Group();group.position.set(p.x,0,p.z);forest.add(group);
- const capMat=i%4===0?materials.cyanGlow:mat('#e3a85f',.46,0,{emissive:'#b66a45',emissiveIntensity:.38});
- const stem=makeMesh(new THREE.CylinderGeometry(.055,.09,.28+rand()*.16,7),mat('#d4c8a4',.8),group);stem.position.y=.14;
- const cap=makeMesh(new THREE.SphereGeometry(.18+rand()*.09,9,6,0,Math.PI*2,0,Math.PI*.58),capMat,group);cap.position.y=.34;cap.scale.y=.48;setShadow(cap,false);
-}
-// Small clustered wildflowers add color and help break up the mossy forest floor.
-for(let i=0;i<72;i++){
- const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
- p.addScaledVector(n,(i%2?1:-1)*(3.7+rand()*4));
- const flower=new THREE.Group();flower.position.set(p.x,.02,p.z);forest.add(flower);
- const petalMat=mat(['#d9a0c6','#d8cf83','#b9a1df','#b7d8a0'][i%4],.58,0,{emissive:['#8e4f78','#77703c','#66568a','#587951'][i%4],emissiveIntensity:.12});
- for(let j=0;j<4;j++){const stem=makeMesh(new THREE.CylinderGeometry(.018,.025,.18+rand()*.22,5),mat('#6f8356',.9),flower);const a=j/4*Math.PI*2;stem.position.set(Math.cos(a)*.09,.12,Math.sin(a)*.09);stem.rotation.z=Math.cos(a)*.25;stem.rotation.x=-Math.sin(a)*.25;const petal=makeMesh(new THREE.SphereGeometry(.055,6,5),petalMat,flower);petal.position.set(Math.cos(a)*.12,.25+rand()*.12,Math.sin(a)*.12);petal.scale.set(1,.38,1)}
-}
-// Warm sunshafts as translucent tapered volumes, angled down through the canopy.
-for(let i=0;i<11;i++){
- const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.1,4.7,22,12,1,true),new THREE.MeshBasicMaterial({color:i%2?'#c5edb2':'#f1dca3',transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide}));
- beam.position.set(-22+i*4.4,11,-16+(i%3)*13);beam.rotation.z=(rand()-.5)*.38;beam.rotation.x=(rand()-.5)*.24;forest.add(beam);
-}
-
 // Three handcrafted adventurers. Clothing, packs, hats and effects are visual-only; all rig motion stays unchanged.
 function makeCharacter(name,coat,hair,accent){
  const root=new THREE.Group(), rig=new THREE.Group();root.add(rig);
@@ -294,76 +201,22 @@ const sarah=makeCharacter('SARAH','#8c6256','#5b382c','#d2ba77');
 const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
 
 // The far end of the trail opens into a monumental ancient portal with a blue-purple vortex.
-const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.45);forest.add(portalRig);
+const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.95);forest.add(portalRig);
 const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*6.0-r*18.0-uTime*3.1)+sin(a*3.0+r*22.0+uTime*2.0); float core=1.0-smoothstep(.68,1.0,r); float ring=smoothstep(.66,.92,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*15.0+r*38.0-uTime*4.5); vec3 blue=vec3(.08,.28,.72); vec3 purple=mix(uColor,vec3(.64,.28,1.0),.55); vec3 c=mix(blue,purple,.48+.26*swirl+.18*noise); c=mix(c,vec3(.72,.88,1.0),ring*.85); float alpha=core*(.74+.22*noise)+ring*.72; gl_FragColor=vec4(c,alpha);}`});
-const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.08;
-const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.y=1.55;
-const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.y=1.55;
+const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.set(1.58,2.04,1);portalFace.position.set(0,.42,.08);
+const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.set(1.58,2.06,1.58);portalRing.position.y=.42;
+const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.set(1.58,2.06,1.58);portalOuter.position.y=.42;
 const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);
-// Wide carved side pillars and the heavy lintel form the ancient stone archway.
-for(const side of [-1,1]){
-  const pillar=makeMesh(new THREE.BoxGeometry(1.08,5.9,1.18),portalStoneMat,portalRig);pillar.position.set(side*2.45,-.62,.05);pillar.rotation.z=side*.025;setShadow(pillar);
-  for(let j=0;j<5;j++){const block=makeMesh(new THREE.BoxGeometry(1.22,.88,1.24),j%2?portalStoneMat:materials.stone2,portalRig);block.position.set(side*2.45,-3.05+j*1.18,.08+(rand()-.5)*.04);block.rotation.z=(rand()-.5)*.035;block.rotation.y=(rand()-.5)*.08;setShadow(block);}
-}
-const lintel=makeMesh(new THREE.BoxGeometry(6.05,1.12,1.38),portalStoneMat,portalRig);lintel.position.set(0,2.42,.04);lintel.rotation.z=.01;setShadow(lintel);
-for(let i=0;i<11;i++){const rune=makeMesh(new THREE.OctahedronGeometry(.10+rand()*.06,0),i%2?materials.crystal:materials.lilac,portalRig);const a=i/11*Math.PI;rune.position.set(-2.72+i*.54,2.78,.34);rune.rotation.z=a*.25;rune.scale.y=1.8;}
-for(let i=0;i<14;i++){const root=makeMesh(new THREE.CylinderGeometry(.12,.28,2.2+rand()*2.8,7),i%3?materials.stone:materials.moss,portalRig);const a=i/14*Math.PI*2;root.position.set(Math.cos(a)*2.95,-2.55+(rand()-.5)*.5,Math.sin(a)*.28-.12);root.rotation.z=(rand()-.5)*.32;setShadow(root);}
 const portalLight=new THREE.PointLight('#7186ff',16,28,1.55);portalLight.position.set(0,0,3);portalRig.add(portalLight);
 const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight.position.set(0,0,1);portalRig.add(portalInnerLight);
 
 // Twilight forest atmosphere: deep blue fog, cyan canopy light and projected god-rays.
-scene.fog=new THREE.FogExp2('#17152f',.016);
-scene.background=new THREE.Color('#111326');
+scene.fog=new THREE.FogExp2('#081221',.0092);
+scene.background=new THREE.Color('#03070f');
 hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;
 sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);
 fill.color.set('#67aeca');fill.intensity=.92;
 ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);
-
-// Giant moss-runes are carved into existing trunks without changing their placement.
-for(let i=0;i<34;i++){
-  const angle=i/34*Math.PI*2,r=9+i%7*2.2,x=Math.cos(angle)*r,z=Math.sin(angle)*r;
-  if(pathDistance(x,z)<7.2)continue;
-  const rune=new THREE.Group();rune.position.set(x,4.5+rand()*5,z);rune.rotation.y=-angle;forest.add(rune);
-  for(let j=0;j<3;j++){
-    const glyph=makeMesh(new THREE.BoxGeometry(.035,.42+rand()*.28,.015),materials.cyanGlow,rune);
-    glyph.position.set((j-1)*.16,rand()*1.2,0);glyph.rotation.z=(rand()-.5)*.8;
-  }
-}
-
-// Hanging amber lanterns and lit high-canopy platforms.
-for(let i=0;i<18;i++){
-  const t=i/17,p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();
-  const side=i%2?1:-1,x=p.x+n.x*side*(5+rand()*5),z=p.z+n.z*side*(5+rand()*5),y=5+rand()*5;
-  makeMesh(new THREE.CylinderGeometry(.018,.018,2.2,5),mat('#3a3025',.8)).position.set(x,y+1.4,z);
-  const lantern=new THREE.Group();lantern.position.set(x,y,z);forest.add(lantern);
-  makeMesh(new THREE.BoxGeometry(.18,.38,.18),mat('#55391f',.68),lantern);
-  makeMesh(new THREE.SphereGeometry(.13,8,6),mat('#ffd47a',.25,0,{emissive:'#ff9d27',emissiveIntensity:2.8}),lantern);
-  lantern.add(new THREE.PointLight('#ffb34d',1.6,7,2));
-}
-for(let i=0;i<5;i++){
-  const angle=i/5*Math.PI*2,r=18+i%3*3,x=Math.cos(angle)*r,z=Math.sin(angle)*r;
-  if(pathDistance(x,z)<8)continue;
-  const house=new THREE.Group();house.position.set(x,8.5+rand()*4,z);house.rotation.y=-angle+.2;forest.add(house);
-  const deck=makeMesh(new THREE.BoxGeometry(3.4,.14,2.2),materials.barkLight,house);deck.position.y=.3;setShadow(deck);
-  for(const sx of [-1,1]){const post=makeMesh(new THREE.CylinderGeometry(.09,.13,3.4,7),materials.bark,house);post.position.set(sx*1.35,-1.35,0);setShadow(post)}
-  const cabin=makeMesh(new THREE.BoxGeometry(2.7,1.65,1.8),materials.barkLight,house);cabin.position.set(0,1.1,0);setShadow(cabin);
-  const windowMat=mat('#ffd58a',.18,0,{emissive:'#ffad45',emissiveIntensity:2.2});
-  for(const sx of [-.75,.75]){const win=makeMesh(new THREE.PlaneGeometry(.48,.58),windowMat,house);win.position.set(sx,1.15,.91)}
-  const roof=makeMesh(new THREE.ConeGeometry(2.15,1.15,4),materials.barkDeep,house);roof.position.y=2.18;roof.rotation.y=Math.PI/4;setShadow(roof);
-}
-
-// Blue mushroom clusters and luminous purple ground flowers outside the path.
-for(let i=0;i<32;i++){
-  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();p.addScaledVector(n,(i%2?1:-1)*(3.4+rand()*3.8));
-  const mushroom=new THREE.Group();mushroom.position.set(p.x,0,p.z);forest.add(mushroom);
-  const stem=makeMesh(new THREE.CylinderGeometry(.07,.11,.34,7),mat('#cfe3cf',.75),mushroom);stem.position.y=.17;
-  const cap=makeMesh(new THREE.SphereGeometry(.19+rand()*.12,10,7,0,Math.PI*2,0,Math.PI*.58),i%3?materials.cyanGlow:materials.mossGlow,mushroom);cap.position.y=.38;cap.scale.y=.48;
-}
-for(let i=0;i<90;i++){
-  const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.x).normalize();p.addScaledVector(n,(i%2?1:-1)*(3.8+rand()*5));
-  const purple=makeMesh(new THREE.SphereGeometry(.06+rand()*.05,7,5),mat('#a77cff',.42,0,{emissive:'#7949df',emissiveIntensity:1.25}),forest);
-  purple.position.set(p.x,.12+rand()*.16,p.z);purple.scale.y=1.7;
-}
 
 // Glowing butterflies flutter above the trail and ground foliage.
 const forestButterflies=[];
@@ -380,15 +233,6 @@ const signPost=makeMesh(new THREE.CylinderGeometry(.12,.18,2.4,8),materials.bark
 const signBoard=makeMesh(new THREE.BoxGeometry(2.25,.72,.16),materials.barkLight,sign);signBoard.position.set(.65,2.05,.02);signBoard.rotation.z=.08;setShadow(signBoard);
 for(let i=0;i<5;i++){const rune=makeMesh(new THREE.TorusGeometry(.09+i*.018,.012,5,12,Math.PI*1.45),materials.cyanGlow,sign);rune.position.set(.15+i*.35,2.05,.11);rune.rotation.z=.2+i*.12}
 
-// Rustic right-side bridge lanterns and small cascading waterfalls.
-for(const crossing of [{t:.33,curve:streamCurve1},{t:.65,curve:streamCurve2}]){
-  const p=crossing.curve.getPoint(crossing.t),tangent=crossing.curve.getTangent(crossing.t),angle=Math.atan2(tangent.x,tangent.z);
-  for(const side of [-1,1]){
-    const post=makeMesh(new THREE.CylinderGeometry(.07,.09,1.05,7),materials.barkDeep);post.position.set(p.x+Math.cos(angle)*side*1.7,.48,p.z-Math.sin(angle)*side*1.7);setShadow(post);
-    const lantern=makeMesh(new THREE.SphereGeometry(.10,8,6),mat('#ffd17a',.25,0,{emissive:'#ff9d27',emissiveIntensity:2.6}),forest);lantern.position.set(post.position.x,1.05,post.position.z);
-    forest.add(new THREE.PointLight('#ffad45',1.5,5,2));forest.children[forest.children.length-1].position.copy(lantern.position);
-  }
-}
 // A layered, animated waterfall anchors the right-hand side of the forest approach.
 const waterfallShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:{value:0}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; varying vec2 vUv; void main(){float fall=vUv.y*18.0-uTime*5.5;float threads=.45+.55*sin(fall+sin(vUv.x*31.0)*1.7);float fine=.35+.65*sin(vUv.x*82.0+uTime*2.1);float edge=smoothstep(0.0,.075,vUv.x)*(1.0-smoothstep(.925,1.0,vUv.x));float foam=smoothstep(.82,1.0,vUv.y)*(.45+.55*threads);float alpha=edge*(.42+.38*threads)*(.65+foam*.35);vec3 c=mix(vec3(.18,.58,.67),vec3(.82,.95,.88),threads*.62+fine*.14);c=mix(c,vec3(.95,.99,.91),foam*.7);gl_FragColor=vec4(c,alpha);}`});
 const waterfall=new THREE.Group();waterfall.position.set(19.2,0,-21.5);forest.add(waterfall);
@@ -546,6 +390,10 @@ for(let i=0;i<4;i++){
 const reusableSpellLight=new THREE.PointLight('#72dfff',0,5,2);reusableSpellLight.visible=false;scene.add(reusableSpellLight);
 
 // Register emissive-only bloom targets after scene geometry is built.
+const magicalForest=buildMagicalForest({
+  forest,skyWorld,scene,portalRig,materials,mat,makeMesh,setShadow,isMobileQuality,pathCurve,pathDistance,streamCurve1,streamCurve2,groundMat,
+  maxAnisotropy:renderer.capabilities.getMaxAnisotropy()
+});
 function registerBloomTarget(root){
   root?.traverse?.(object=>{
     if(!object.isMesh||!object.material)return;
@@ -599,33 +447,11 @@ const barrierLight=new THREE.PointLight('#65d8bb',0,12,2);barrierLight.position.
 
 // Consistent deep-dusk trailhead treatment.  The same twilight palette continues
 // across both sides of the barrier; the Magical Forest is revealed only after interaction.
-scene.fog=new THREE.FogExp2('#17152f',.016);scene.background=new THREE.Color('#111326');
-hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;
-sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);
-fill.color.set('#67aeca');fill.intensity=.92;
-groundMat.color.set('#26372b');
-
-// Realistic daylight edge trees, pines, bushes, grass and flowers around spawn.
-for(let i=0;i<30;i++){
-  const side=i%2?-1:1, z=24+rand()*58, x=side*(7.5+rand()*13);
-  if(Math.abs(z-54)<5&&Math.abs(x)<7)continue;
-  const pine=i%3===0;
-  const y=6+rand()*5;
-  const trunk=makeMesh(new THREE.CylinderGeometry(.22,.46,y,9),materials.bark);trunk.position.set(x,y/2,z);setShadow(trunk);
-  if(pine){for(let j=0;j<4;j++){const cone=makeMesh(new THREE.ConeGeometry(1.5-j*.18,3.2,9),j%2?mat('#31543a',.78):mat('#3f6744',.78));cone.position.set(x,3+j*1.55,z);cone.castShadow=true}}
-  else{const crown=makeMesh(new THREE.IcosahedronGeometry(2.2+rand()*1.2,2),i%2?mat('#5b7d48',.76):mat('#6f8b50',.76));crown.position.set(x,y,z);crown.scale.y=.72;setShadow(crown,false)}
-}
-for(let i=0;i<90;i++){
-  const side=i%2?-1:1,x=side*(5+rand()*18),z=10+rand()*48;
-  if(pathDistance(x,z)<4.5)continue;
-  const bush=new THREE.Group();bush.position.set(x,.12,z);forest.add(bush);
-  for(let j=0;j<5;j++){const leaf=makeMesh(new THREE.IcosahedronGeometry(.35+rand()*.28,1),j%2?mat('#557d43',.82):mat('#6b934d',.82),bush);leaf.position.set((rand()-.5)*.85,.45+rand()*.25,(rand()-.5)*.75);leaf.castShadow=true}
-}
-for(let i=0;i<120;i++){
-  const x=(rand()-.5)*38,z=12+rand()*42;
-  if(pathDistance(x,z)<3.6)continue;
-  const blade=makeMesh(new THREE.ConeGeometry(.055,.5+rand()*.55,4),mat(i%3?'#66864a':'#7e9958',.9));blade.position.set(x,.25,z);blade.rotation.z=(rand()-.5)*.28;blade.castShadow=false;
-}
+scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');
+hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;
+sun.color.set('#ffe5c6');sun.intensity=2.15;sun.position.set(-28,46,8);
+fill.color.set('#5b93d8');fill.intensity=1.0;
+groundMat.color.set('#b9c9b4');
 
 const daylightWildlife=[];
 function makeDeer(x,z){
@@ -1143,7 +969,7 @@ function updateCinematic(dt){
  if(t<9){camera.position.lerp(new THREE.Vector3(7.8,4.6,-61),1-Math.exp(-dt*2.2));camera.lookAt(portalRig.position.clone().add(V(0,-.2,.2)))}else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(3+Math.sin(orbit)*9.2,5.4,-72+Math.cos(orbit)*3.2),1-Math.exp(-dt*1.7));camera.lookAt(portalRig.position.clone().add(V(0,-1.8,.1)))}else if(t<24){camera.position.lerp(new THREE.Vector3(3,4.8,-67-(t-17)*.38),1-Math.exp(-dt*2.6));camera.lookAt(portalRig.position.clone().add(V(0,-1.55,.1)))}else{camera.position.lerp(new THREE.Vector3(3,5.1,-65+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(portalRig.position.clone().add(V(0,-1.6,.1)))}
  if(t>=duration)finishCinematic();
 }
-function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
+function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;magicalForest?.update(dt,elapsed);portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
  const fp=forestMotePositions,s=forestMoteSeeds;for(let i=0;i<forestMoteCount;i++){const j=i*3,k=i*4;fp[j]=forestMoteBaseX[i]+Math.sin(elapsed*s[k+1]*.37+s[k])*s[k+2]*.75;fp[j+1]=forestMoteBaseY[i]+Math.sin(elapsed*s[k+1]+s[k])*s[k+2];fp[j+2]=forestMoteBaseZ[i]+Math.cos(elapsed*s[k+1]*.31+s[k])*s[k+2]*.55}forestMoteGeo.attributes.position.needsUpdate=true;
  const sp=skyMotePositions,ss=skyMoteSeeds;for(let i=0;i<skyMoteCount;i++){const j=i*3;sp[j+1]=ss[j+2]+Math.sin(elapsed*ss[j+1]+ss[j])*.55}skyMoteGeo.attributes.position.needsUpdate=true;
  staffCrystalMeshes.forEach(crystal=>{crystal.material.emissiveIntensity=1.8+Math.sin(elapsed*2.2)*.42;});
@@ -1182,11 +1008,11 @@ function finishBarrierCutscene(){
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
   // Magical Forest visual restyle: deep moonlit blue shadows, cyan bioluminescence,
   // and violet atmosphere.  No terrain, collision, trigger, camera, or character values change.
-  scene.fog=new THREE.FogExp2('#08152e',.024);scene.background=new THREE.Color('#050d20');
-  hemi.color.set('#9bafff');hemi.groundColor.set('#17122f');hemi.intensity=.92;
-  sun.color.set('#88bde8');sun.intensity=2.75;sun.position.set(-34,54,-18);
-  fill.color.set('#64d8d2');fill.intensity=1.32;groundMat.color.set('#10291f');
-  ambientGlow.color.set('#58d5ca');ambientGlow.intensity=3.8;ambientGlow.position.set(2,3,-38);
+  scene.fog=new THREE.FogExp2('#050d1c',.0102);scene.background=new THREE.Color('#02060e');
+  hemi.color.set('#7a92d4');hemi.groundColor.set('#0f1320');hemi.intensity=.92;
+  sun.color.set('#ffe1be');sun.intensity=2.2;sun.position.set(-24,46,-16);
+  fill.color.set('#5690d8');fill.intensity=1.04;groundMat.color.set('#b7c8b5');
+  ambientGlow.color.set('#48dfe0');ambientGlow.intensity=3.4;ambientGlow.position.set(2,3,-40);
   barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=false;
   const target=activeCharacter().root.position;
   camera.position.set(target.x+6.3,4.0,target.z+6.3);camera.lookAt(target.x,1.25,target.z);
@@ -1221,7 +1047,7 @@ function updateBarrierPrompt(){
 }
 function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic||state.nearBarrier)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
-forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#17152f',.016);scene.background=new THREE.Color('#111326');hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);fill.color.set('#67aeca');fill.intensity=.92;ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);ui.prompt.classList.remove('visible');
+forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;sun.color.set('#ffe5c6');sun.intensity=2.15;sun.position.set(-28,46,8);fill.color.set('#5b93d8');fill.intensity=1.0;groundMat.color.set('#b9c9b4');ambientGlow.color.set('#4adbd0');ambientGlow.intensity=3.2;ambientGlow.visible=true;ambientGlow.position.set(2,3,-32);ui.prompt.classList.remove('visible');
 function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
@@ -1298,4 +1124,5 @@ function animate(){
 
  finalComposer.render();
 }
-camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);animate();
+camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);
+animate();
