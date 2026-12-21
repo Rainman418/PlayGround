@@ -55,8 +55,28 @@ const mat=(color,roughness=.85,metalness=0,extra={})=>{
   return material;
 };
 const materials={
-  bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
+  bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.55}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.55}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3}),
+  swordSteel:mat('#c5d0d5',.25,.85), gunmetal:mat('#343b45',.42,.75), staffWood:mat('#8a5831',.45,.05), staffCrystal:mat('#8cecff',.2,.12,{transparent:true,opacity:.76,emissive:'#41cfff',emissiveIntensity:1.8})
 };
+// Canvas-generated maps keep the scene self-contained while adding close-up surface detail.
+function makeStoneMaps(seed){
+  const size=256,albedo=document.createElement('canvas'),roughness=document.createElement('canvas'),bump=document.createElement('canvas');
+  albedo.width=albedo.height=roughness.width=roughness.height=bump.width=bump.height=size;
+  const a=albedo.getContext('2d'),r=roughness.getContext('2d'),b=bump.getContext('2d'),ai=a.createImageData(size,size),ri=r.createImageData(size,size),bi=b.createImageData(size,size);
+  const hash=(x,y)=>{let n=Math.imul(x+seed,374761393)+Math.imul(y-seed,668265263);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295};
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4,grain=(hash(x,y)-.5)*24,cloud=(Math.sin(x*.075+seed)*Math.sin(y*.061-seed*.7)+1)*.5,moss=Math.max(0,(Math.sin(x*.034+Math.sin(y*.027)*2.1+seed)*Math.cos(y*.039-x*.018)+.12)*.5),crack=hash(Math.floor(x/4),Math.floor(y/4))>.985?-.22:0;
+    const base=112+grain+cloud*16+crack*60;
+    ai[i]=Math.max(0,base*(1-moss*.38)+moss*29);ai[i+1]=Math.max(0,base*(1-moss*.15)+moss*66);ai[i+2]=Math.max(0,base*(1-moss*.34)+moss*34);ai[i+3]=255;
+    const rough=206+hash(x>>1,y>>1)*40-moss*12;ri[i]=ri[i+1]=ri[i+2]=rough;ri[i+3]=255;
+    const height=128+grain*.8+cloud*34+moss*42+crack*110;bi[i]=bi[i+1]=bi[i+2]=Math.max(0,Math.min(255,height));bi[i+3]=255;
+  }
+  a.putImageData(ai,0,0);r.putImageData(ri,0,0);b.putImageData(bi,0,0);
+  const texture=(canvas,colorSpace)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.4,2.4);t.colorSpace=colorSpace;return t};
+  return {map:texture(albedo,THREE.SRGBColorSpace),roughnessMap:texture(roughness,THREE.NoColorSpace),bumpMap:texture(bump,THREE.NoColorSpace)};
+}
+function weatherStone(material,seed,bumpScale=.075){Object.assign(material,makeStoneMaps(seed));material.color.set('#ffffff');material.bumpScale=bumpScale;material.needsUpdate=true;}
+weatherStone(materials.stone,21,.065);weatherStone(materials.stone2,47,.055);
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#a9b5ed','#17152f',1.25);scene.add(hemi);
@@ -275,7 +295,7 @@ const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,u
 const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.08;
 const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.y=1.55;
 const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.y=1.55;
-const portalStoneMat=mat('#555a51',.9);
+const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);
 // Wide carved side pillars and the heavy lintel form the ancient stone archway.
 for(const side of [-1,1]){
   const pillar=makeMesh(new THREE.BoxGeometry(1.08,5.9,1.18),portalStoneMat,portalRig);pillar.position.set(side*2.45,-.62,.05);pillar.rotation.z=side*.025;setShadow(pillar);
@@ -412,7 +432,7 @@ for(let i=0;i<44;i++){
  rock.position.set(x,.12+Math.max(0,1-r/28)*.18,z);rock.scale.set(1.4,.6+rand()*.5,1);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;
 }
 // Ruined arch, plinths, glyph stones and old crystal growths.
-const ruinMat=mat('#747762',.91);const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
+const ruinMat=mat('#747762',.91);weatherStone(ruinMat,91,.06);const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
 function pillar(parent,x,z,h=4,w=.65){const body=makeMesh(new THREE.BoxGeometry(w,h,w),ruinMat,parent);body.position.set(x,h/2+.18,z);body.rotation.y=(rand()-.5)*.16;body.castShadow=true;body.receiveShadow=true;const cap=makeMesh(new THREE.BoxGeometry(w*1.3,.28,w*1.3),materials.stone2,parent);cap.position.set(x,h+.3,z);cap.rotation.y=body.rotation.y;return body}
 for(const [x,z,h] of [[-8,-7,7],[-5,-8,5],[8,-8,6],[11,-4,4],[-12,3,5],[13,7,5],[4,12,3],[-3,14,4]])pillar(mainIsland,x,z,h,.72);
 // Crystal blades clustered in the sanctuary.
@@ -448,21 +468,58 @@ for(let i=0;i<37;i++){
  const cloud=new THREE.Group();skyWorld.add(cloud);const x=(rand()-.5)*150,z=(rand()-.5)*120;
  for(let j=0;j<4;j++){const puff=makeMesh(new THREE.SphereGeometry(1,10,8),cloudMat,cloud);puff.position.set((rand()-.5)*8,rand()*1.8,(rand()-.5)*5);puff.scale.set(3+rand()*4,1.1+rand()*1.6,2+rand()*3)}cloud.position.set(x,-24+rand()*4,z);
 }
-// Lightweight fireflies and drifting spores stay in the forest realm and are intentionally sparse on mobile.
-const forestMotes=[];
+// Lightweight firefly/spore Points stay in their realm; positions are updated in-place with no per-frame allocations.
 const forestMoteCount=isMobileQuality?320:520;
+const forestMotePositions=new Float32Array(forestMoteCount*3),forestMoteBaseX=new Float32Array(forestMoteCount),forestMoteBaseY=new Float32Array(forestMoteCount),forestMoteBaseZ=new Float32Array(forestMoteCount);
+const forestMoteSeeds=new Float32Array(forestMoteCount*4);
 for(let i=0;i<forestMoteCount;i++){
- const golden=i%7===0;
- const moteMat=new THREE.MeshBasicMaterial({color:golden?'#d9ef78':'#9bdc76',transparent:true,opacity:golden?.9:.58,depthWrite:false});
- const mote=makeMesh(new THREE.SphereGeometry(golden?.065:.038,6,4),moteMat,forest);
- const x=(rand()-.5)*68,z=rand()*122-68,y=.45+rand()*8.5;
- mote.position.set(x,y,z);forestMotes.push({mesh:mote,phase:rand()*Math.PI*2,speed:.18+rand()*.42,baseY:y,baseX:x,baseZ:z,drift:.28+rand()*1.35});
+  const j=i*3,k=i*4,x=(rand()-.5)*68,z=rand()*122-68,y=.45+rand()*8.5;
+  forestMotePositions[j]=x;forestMotePositions[j+1]=y;forestMotePositions[j+2]=z;forestMoteBaseX[i]=x;forestMoteBaseY[i]=y;forestMoteBaseZ[i]=z;
+  forestMoteSeeds[k]=rand()*Math.PI*2;forestMoteSeeds[k+1]=.18+rand()*.42;forestMoteSeeds[k+2]=.28+rand()*1.35;forestMoteSeeds[k+3]=rand()<.14?1:0;
 }
-// A few loose, glowing motes drift above the ruins.
-const motes=[];for(let i=0;i<90;i++){
- const mote=makeMesh(new THREE.SphereGeometry(.035+rand()*.045,6,5),new THREE.MeshBasicMaterial({color:i%3===0?'#d4b7ff':'#8cffe0',transparent:true,opacity:.72}),skyWorld);
- mote.position.set((rand()-.5)*46,1+rand()*11,(rand()-.5)*46);motes.push({mesh:mote,phase:rand()*8,speed:.3+rand()*.6,baseY:mote.position.y});
+const forestMoteGeo=new THREE.BufferGeometry();forestMoteGeo.setAttribute('position',new THREE.BufferAttribute(forestMotePositions,3));
+const forestMotePoints=new THREE.Points(forestMoteGeo,new THREE.PointsMaterial({color:'#a3e47d',size:.065,transparent:true,opacity:.72,depthWrite:false,sizeAttenuation:true,blending:THREE.AdditiveBlending}));forest.add(forestMotePoints);
+const skyMoteCount=90;
+const skyMotePositions=new Float32Array(skyMoteCount*3),skyMoteSeeds=new Float32Array(skyMoteCount*3);
+for(let i=0;i<skyMoteCount;i++){
+  const j=i*3;skyMotePositions[j]=(rand()-.5)*46;skyMotePositions[j+1]=1+rand()*11;skyMotePositions[j+2]=(rand()-.5)*46;
+  skyMoteSeeds[j]=rand()*8;skyMoteSeeds[j+1]=.3+rand()*.6;skyMoteSeeds[j+2]=skyMotePositions[j+1];
 }
+const skyMoteGeo=new THREE.BufferGeometry();skyMoteGeo.setAttribute('position',new THREE.BufferAttribute(skyMotePositions,3));
+const skyMotePoints=new THREE.Points(skyMoteGeo,new THREE.PointsMaterial({color:'#aef4d7',size:.09,transparent:true,opacity:.78,depthWrite:false,sizeAttenuation:true,blending:THREE.AdditiveBlending}));skyWorld.add(skyMotePoints);
+
+// Edge-only instanced vegetation: keeps the center walking lane untouched and uses no colliders or shadows.
+const edgeDetailCount=isMobileQuality?420:760;
+const grassGeo=new THREE.ConeGeometry(.055,.72,3);grassGeo.translate(0,.36,0);
+const pebbleGeo=new THREE.DodecahedronGeometry(.09,0);
+const leafGeo=new THREE.OctahedronGeometry(.11,0);
+const grassMesh=new THREE.InstancedMesh(grassGeo,mat('#41643d',.78),edgeDetailCount);
+const pebbleMesh=new THREE.InstancedMesh(pebbleGeo,materials.stone2,edgeDetailCount);
+const leafMesh=new THREE.InstancedMesh(leafGeo,mat('#58784b',.72),edgeDetailCount);
+const dummy=new THREE.Object3D();let placed=0;
+for(let i=0;i<edgeDetailCount*3&&placed<edgeDetailCount;i++){
+  const t=rand(),p=pathCurve.getPoint(t),tan=pathCurve.getTangent(t),n=new THREE.Vector3(-tan.z,0,tan.x).normalize();
+  const side=i%2?-1:1,offset=3.25+rand()*3.8;p.addScaledVector(n,side*offset);
+  if(pathDistance(p.x,p.z)<3.05)continue;
+  dummy.position.set(p.x,.02,p.z);dummy.rotation.set(rand()*.12,rand()*Math.PI*2,rand()*.12);dummy.scale.set(.7+rand(),.7+rand()*.9,.7+rand());dummy.updateMatrix();
+  grassMesh.setMatrixAt(placed,dummy.matrix);
+  dummy.position.set(p.x+(rand()-.5)*.32,.07,p.z+(rand()-.5)*.32);dummy.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);dummy.scale.set(.75+rand(),.45+rand()*.35,.75+rand());dummy.updateMatrix();pebbleMesh.setMatrixAt(placed,dummy.matrix);
+  dummy.position.set(p.x+(rand()-.5)*.25,.22+rand()*.38,p.z+(rand()-.5)*.25);dummy.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);dummy.scale.set(.6+rand()*.7,.25+rand()*.35,.6+rand()*.7);dummy.updateMatrix();leafMesh.setMatrixAt(placed,dummy.matrix);placed++;
+}
+grassMesh.count=pebbleMesh.count=leafMesh.count=placed;grassMesh.castShadow=grassMesh.receiveShadow=false;pebbleMesh.castShadow=pebbleMesh.receiveShadow=false;leafMesh.castShadow=leafMesh.receiveShadow=false;forest.add(grassMesh,pebbleMesh,leafMesh);
+
+// Visible weapon silhouettes attach to the existing character rigs without altering combat state or input.
+const swordMeshTemplate=makeMesh(new THREE.BoxGeometry(.035,1.65,.09),materials.swordSteel);swordMeshTemplate.position.set(.46,.75,.18);swordMeshTemplate.rotation.z=-.12;
+const gunMeshTemplate=makeMesh(new THREE.BoxGeometry(.18,.38,.62),materials.gunmetal);gunMeshTemplate.position.set(.42,.58,.38);
+const staffMeshTemplate=makeMesh(new THREE.CylinderGeometry(.055,.065,2.0,8),materials.staffWood);staffMeshTemplate.position.set(.5,.55,.1);
+const staffCrystalTemplate=makeMesh(new THREE.OctahedronGeometry(.19,0),materials.staffCrystal);staffCrystalTemplate.position.set(.5,1.55,.1);staffCrystalTemplate.scale.y=1.45;
+const weaponTemplates=[swordMeshTemplate,gunMeshTemplate,staffMeshTemplate,staffCrystalTemplate];weaponTemplates.forEach(template=>{template.visible=false;});
+const staffCrystalMeshes=[];
+party.forEach((c,i)=>{
+  if(i===0){const sword=swordMeshTemplate.clone();sword.visible=true;c.arms[1].add(sword);}
+  if(i===1){const gun=gunMeshTemplate.clone();gun.visible=true;c.arms[1].add(gun);}
+  if(i===2){const staff=staffMeshTemplate.clone();staff.visible=true;c.arms[1].add(staff);const crystal=staffCrystalTemplate.clone();crystal.visible=true;c.arms[1].add(crystal);staffCrystalMeshes.push(crystal);}
+});
 
 // Register emissive-only bloom targets after scene geometry is built.
 function registerBloomTarget(root){
@@ -1038,7 +1095,11 @@ function updateCinematic(dt){
  if(t<9){camera.position.lerp(new THREE.Vector3(7.8,4.6,-61),1-Math.exp(-dt*2.2));camera.lookAt(portalRig.position.clone().add(V(0,-.2,.2)))}else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(3+Math.sin(orbit)*9.2,5.4,-72+Math.cos(orbit)*3.2),1-Math.exp(-dt*1.7));camera.lookAt(portalRig.position.clone().add(V(0,-1.8,.1)))}else if(t<24){camera.position.lerp(new THREE.Vector3(3,4.8,-67-(t-17)*.38),1-Math.exp(-dt*2.6));camera.lookAt(portalRig.position.clone().add(V(0,-1.55,.1)))}else{camera.position.lerp(new THREE.Vector3(3,5.1,-65+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(portalRig.position.clone().add(V(0,-1.6,.1)))}
  if(t>=duration)finishCinematic();
 }
-function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});forestMotes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*m.drift;m.mesh.position.x=m.baseX+Math.sin(elapsed*m.speed*.37+m.phase)*m.drift*.75;m.mesh.position.z=m.baseZ+Math.cos(elapsed*m.speed*.31+m.phase)*m.drift*.55});motes.forEach(m=>{m.mesh.position.y=m.baseY+Math.sin(elapsed*m.speed+m.phase)*.55})}
+function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
+ const fp=forestMotePositions,s=forestMoteSeeds;for(let i=0;i<forestMoteCount;i++){const j=i*3,k=i*4;fp[j]=forestMoteBaseX[i]+Math.sin(elapsed*s[k+1]*.37+s[k])*s[k+2]*.75;fp[j+1]=forestMoteBaseY[i]+Math.sin(elapsed*s[k+1]+s[k])*s[k+2];fp[j+2]=forestMoteBaseZ[i]+Math.cos(elapsed*s[k+1]*.31+s[k])*s[k+2]*.55}forestMoteGeo.attributes.position.needsUpdate=true;
+ const sp=skyMotePositions,ss=skyMoteSeeds;for(let i=0;i<skyMoteCount;i++){const j=i*3;sp[j+1]=ss[j+2]+Math.sin(elapsed*ss[j+1]+ss[j])*.55}skyMoteGeo.attributes.position.needsUpdate=true;
+ staffCrystalMeshes.forEach(crystal=>{crystal.material.emissiveIntensity=1.8+Math.sin(elapsed*2.2)*.42;});
+}
 function startBarrierCutscene(solo=false){
   if(state.barrierSolved||state.cinematic)return;
   state.cinematic=true;state.barrierCutscene=true;state.soloBarrier=solo;state.cinematicTime=0;
