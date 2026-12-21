@@ -8,6 +8,124 @@
 :root{--gold:#e5c889;--muted:#a9aaa5;--panel:rgba(9,13,16,.72);--line:rgba(222,198,147,.24)}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d12;color:#f2eee4;font-family:Arial,Helvetica,sans-serif;touch-action:none}canvas{display:block}#game{position:fixed;inset:0}.veil{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(5,8,11,.5),transparent 30%,transparent 72%,rgba(5,8,11,.2)),linear-gradient(0deg,rgba(5,8,11,.52),transparent 26%,rgba(5,8,11,.08));z-index:2}.hud{position:fixed;inset:0;z-index:3;pointer-events:none}.topline{position:absolute;left:34px;top:24px;display:flex;align-items:center;gap:14px}.sigil{width:37px;height:37px;border:1px solid rgba(226,198,137,.6);transform:rotate(45deg);display:grid;place-items:center;box-shadow:0 0 22px #cf985433}.sigil span{transform:rotate(-45deg);font-family:Cinzel;color:var(--gold);font-size:19px}.brand{font:600 16px Cinzel;letter-spacing:4px;color:#f1e7d0}.chapter{font-size:9px;letter-spacing:2px;color:#a8a397;margin-top:3px}.quest{position:absolute;left:34px;top:104px;width:255px;padding:12px 0 10px 14px;border-left:1px solid #d5b87588;background:linear-gradient(90deg,#0b1014aa,transparent)}.eyebrow{font-size:9px;letter-spacing:2.4px;color:var(--gold);text-transform:uppercase}.quest h2{font:500 17px Cinzel;margin:5px 0;color:#f3ecdc}.quest p{font-size:11px;color:#b5b4ac;margin:0;line-height:1.55}.stats{position:absolute;left:34px;bottom:32px;width:245px}.statrow{display:flex;justify-content:space-between;font-size:9px;letter-spacing:1.4px;margin:9px 0 5px;color:#d4d0c6}.statrow span:last-child{color:#999a95}.bar{height:5px;background:#d7d0bd25;border:1px solid #e8dfc622;overflow:hidden}.fill{height:100%;transition:width .2s}.health{background:linear-gradient(90deg,#942f36,#e45b54);box-shadow:0 0 12px #e5514c99}.stamina{background:linear-gradient(90deg,#8a713d,#dbc078);box-shadow:0 0 10px #d0a95666}.xp{height:2px;background:#d4ba703c;margin-top:14px}.xp .fill{background:#e5c889}.stats small{display:block;color:#9e9e98;font-size:9px;margin-top:6px;letter-spacing:1px}.right-top{position:absolute;right:32px;top:25px;display:flex;gap:12px;align-items:center}.zone-label{font:500 11px Cinzel;letter-spacing:2px;color:#ded6c4;text-shadow:0 2px 6px #000}.weather{font-size:10px;color:#a9aaa5;letter-spacing:1px;border-left:1px solid #ddd3bd45;padding-left:12px}.map-wrap{position:absolute;right:30px;top:64px;width:148px;height:148px;border-radius:50%;border:1px solid #d9c99a88;background:rgba(8,13,16,.6);box-shadow:0 0 0 5px #0a101866,0 6px 24px #0008;overflow:hidden}.map-wrap:before{content:'';position:absolute;inset:6px;border:1px solid #dfcf9a30;border-radius:50%;z-index:1}.map-wrap canvas{width:100%;height:100%}.map-caption{position:absolute;right:47px;top:218px;font-size:8px;letter-spacing:2px;color:#b2b1a7}.hint{position:absolute;left:50%;top:26px;transform:translateX(-50%);padding:8px 13px;border:1px solid #d5c08b36;background:#080d12a8;font-size:10px;color:#ccc4b2;letter-spacing:.5px;opacity:0;transition:opacity .4s}.hint.show{opacity:1}.prompt{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);font:11px Cinzel;letter-spacing:1.4px;color:#f0d998;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}.controls{position:absolute;bottom:30px;right:30px;width:252px;height:190px;pointer-events:auto}.action{position:absolute;border-radius:50%;display:grid;place-items:center;color:#e8dfcc;background:radial-gradient(circle at 35% 28%,#4c4741dd,#171a1bdc 68%);border:1px solid #e6d6ad70;box-shadow:0 5px 16px #0009,inset 0 1px 5px #ffffff20;user-select:none;touch-action:none;transition:transform .08s,border-color .1s,box-shadow .1s}.action:active,.action.pressed{transform:scale(.92);border-color:#f5d992;box-shadow:0 0 18px #d7ad5c88,inset 0 1px 6px #ffffff30}.action b{font:10px Cinzel;letter-spacing:.6px;text-align:center}.action i{display:block;font:normal 16px Cinzel;color:var(--gold);margin-bottom:3px}.attack{width:68px;height:68px;right:4px;bottom:54px}.heavy{width:56px;height:56px;right:88px;bottom:0}.dodge{width:53px;height:53px;right:98px;bottom:105px}.jump{width:48px;height:48px;right:24px;bottom:137px}.control-caption{position:absolute;right:24px;bottom:-16px;font-size:8px;letter-spacing:2px;color:#989b98}.stick-area{position:absolute;left:30px;bottom:34px;width:138px;height:138px;border:1px solid #e0d1a936;background:#0a101577;border-radius:50%;pointer-events:auto;touch-action:none}.stick-area:before{content:'';position:absolute;inset:14px;border:1px solid #e0d1a91c;border-radius:50%}.stick-knob{position:absolute;width:52px;height:52px;left:42px;top:42px;border-radius:50%;border:1px solid #e9d39b8a;background:radial-gradient(circle at 35% 30%,#82714caa,#171b1bcf 70%);box-shadow:0 3px 12px #0009;pointer-events:none}.stick-label{position:absolute;left:0;right:0;bottom:-19px;text-align:center;font-size:8px;letter-spacing:2px;color:#9b9d98}.center-mark{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #dfcd9b;border-radius:50%;transform:translate(-50%,-50%);opacity:.7}.toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font:500 20px Cinzel;color:#f2d89e;text-shadow:0 2px 16px #000;letter-spacing:2px;opacity:0;transition:opacity .6s;white-space:nowrap}.toast.show{opacity:1}.intro{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,#15202a55,#070b10ed 75%);transition:opacity .8s,visibility .8s}.intro.hide{opacity:0;visibility:hidden}.intro-card{text-align:center;width:min(520px,90vw);padding:38px 28px;border-top:1px solid #d7be805c;border-bottom:1px solid #d7be805c;background:linear-gradient(90deg,transparent,#0b1118bb,transparent)}.intro-mark{font:12px Cinzel;letter-spacing:6px;color:#e3c782}.intro h1{font:500 clamp(35px,8vw,60px) Cinzel;letter-spacing:5px;margin:20px 0 6px;color:#f0e7d4;text-shadow:0 3px 28px #d39e4960}.intro h2{font:400 12px Cinzel;letter-spacing:4px;color:#c3bcae;margin:0 0 24px}.intro p{font-size:13px;color:#b4b6b3;line-height:1.8;max-width:380px;margin:0 auto 26px}.begin{background:transparent;color:#e7d29e;border:1px solid #d6bd7c88;padding:12px 24px;font:12px Cinzel;letter-spacing:2px;cursor:pointer}.begin:hover{background:#d6bd7c19}.intro small{display:block;color:#888c8d;margin-top:15px;font-size:9px;letter-spacing:1px}.mobile-note{display:none}
 @media(max-width:700px){.topline{left:18px;top:16px}.sigil{width:30px;height:30px}.brand{font-size:13px;letter-spacing:3px}.chapter{font-size:8px}.quest{left:18px;top:76px;width:190px}.quest h2{font-size:14px}.quest p{font-size:10px}.right-top{top:18px;right:16px}.zone-label{font-size:9px}.weather{display:none}.map-wrap{right:14px;top:52px;width:116px;height:116px}.map-caption{right:25px;top:172px}.stats{left:18px;bottom:22px;width:180px}.stats small{font-size:8px}.stick-area{left:17px;bottom:29px;width:118px;height:118px}.stick-knob{left:32px;top:32px;width:52px;height:52px}.controls{right:12px;bottom:24px;transform:scale(.84);transform-origin:bottom right}.hint{top:auto;bottom:170px;font-size:9px;white-space:nowrap}.prompt{bottom:25%}.control-caption{display:none}}
 @media(max-width:390px){.quest{width:165px}.quest p{font-size:9px}.map-wrap{width:98px;height:98px}.map-caption{top:153px;right:16px}.controls{transform:scale(.72)}.stats{width:155px}}
+/* ── Multiplayer, class select and quick chat ───────────────── */
+.intro{overflow:auto;padding:18px}
+.intro-card{width:min(900px,94vw);max-height:calc(100vh - 36px);overflow:auto;padding:26px 24px 20px}
+.intro h1{font-size:clamp(36px,7vw,58px)}
+.intro p{margin-bottom:16px}
+.class-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0;text-align:left}
+.class-card{appearance:none;position:relative;overflow:hidden;min-height:128px;padding:14px 13px;cursor:pointer;color:#f2e8d4;border:1px solid rgba(222,198,147,.24);background:linear-gradient(155deg,rgba(29,35,41,.92),rgba(8,12,16,.94));transition:transform .15s,border-color .15s,box-shadow .15s;text-align:left}
+.class-card:before{content:'';position:absolute;inset:auto -25% -55% -25%;height:90px;background:radial-gradient(ellipse,rgba(229,200,137,.16),transparent 68%);pointer-events:none}
+.class-card:hover{border-color:rgba(229,200,137,.68);transform:translateY(-2px)}
+.class-card.selected{border-color:#e5c889;background:linear-gradient(155deg,rgba(55,47,35,.96),rgba(11,15,19,.96));box-shadow:0 0 0 1px rgba(229,200,137,.22),0 10px 30px rgba(0,0,0,.42)}
+.class-card .glyph{font-size:25px;line-height:1;color:#e5c889;text-shadow:0 0 18px rgba(229,200,137,.4)}
+.class-card h3{font:600 12px Georgia,serif;letter-spacing:1.6px;margin:9px 0 4px;color:#f4ead7}
+.class-card p{font-size:10px;color:#b9b3a5;margin:0 0 7px;line-height:1.45}
+.class-card small{font-size:8px;letter-spacing:1px;color:#8e918d;text-transform:uppercase}
+.class-card .pick{position:absolute;right:10px;top:10px;font-size:8px;letter-spacing:1px;color:#e5c889;opacity:0}
+.class-card.selected .pick{opacity:1}
+.join-row{display:flex;gap:8px;align-items:flex-end;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.join-field{display:flex;flex-direction:column;gap:4px;text-align:left}
+.join-field span{font-size:8px;letter-spacing:1.6px;color:#a7a294}
+.join-field input{width:142px;background:#080d12;border:1px solid rgba(214,189,124,.4);color:#f2e8d4;padding:10px;font:11px Arial,sans-serif;letter-spacing:1px;outline:none}
+.join-field input:focus{border-color:#e5c889;box-shadow:0 0 12px rgba(229,200,137,.15)}
+.intro .begin{padding:11px 20px;margin-bottom:1px}
+.intro-foot{font-size:8px;letter-spacing:1.3px;color:#858a88;margin-top:14px}
+.room-badge{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:8px;letter-spacing:1px;color:#b9b3a5;white-space:nowrap}
+.room-badge .dot{width:5px;height:5px;border-radius:50%;background:#d6bd7c;box-shadow:0 0 8px #d6bd7c}
+.room-badge.online .dot{background:#64e0b0;box-shadow:0 0 8px #64e0b0}
+.room-badge.relay .dot{background:#b79be6;box-shadow:0 0 8px #b79be6}
+.chat-panel{position:absolute;left:34px;top:214px;width:268px;padding:8px;background:linear-gradient(180deg,rgba(8,13,16,.9),rgba(8,13,16,.66));border:1px solid rgba(222,198,147,.2);pointer-events:auto;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .3s,transform .3s,visibility .3s;z-index:4;backdrop-filter:blur(6px)}
+.chat-panel.live{opacity:1;visibility:visible;transform:none}
+.chat-head{display:flex;justify-content:space-between;gap:8px;font:8px Georgia,serif;letter-spacing:1.5px;color:#e5c889;padding-bottom:5px;border-bottom:1px solid rgba(222,198,147,.18)}
+.chat-head span:last-child{color:#989b96;letter-spacing:.6px}
+.chat-feed{height:64px;overflow-y:auto;padding:5px 0;font-size:10px;line-height:1.4;color:#c7c3b9;scrollbar-width:thin}
+.chat-line{margin:2px 0;word-break:break-word}
+.chat-line b{color:#e5c889;font-weight:600}
+.chat-line.sys{color:#8f948e;font-style:italic;font-size:9px}
+.quick-row{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+.quick-row button{background:rgba(255,255,255,.035);border:1px solid rgba(214,189,124,.2);color:#c9c2b1;font:8px Arial,sans-serif;padding:4px 5px;cursor:pointer;letter-spacing:.2px}
+.quick-row button:hover{border-color:rgba(229,200,137,.55);color:#f2e8d4}
+.chat-form{display:flex;gap:4px;margin-top:3px}
+.chat-form input{flex:1;min-width:0;background:#070b0f;border:1px solid rgba(214,189,124,.24);color:#eee7d8;font:10px Arial,sans-serif;padding:6px;outline:none}
+.chat-form input:focus{border-color:rgba(229,200,137,.55)}
+.chat-form button{background:rgba(214,189,124,.1);border:1px solid rgba(214,189,124,.34);color:#e5c889;font:8px Arial,sans-serif;letter-spacing:1px;padding:0 8px;cursor:pointer}
+.skill{width:54px;height:54px;right:168px;bottom:38px;border-color:rgba(200,168,230,.48)}
+.skill i{color:#c9a8ff}
+@media(max-width:700px){
+ .intro{padding:10px}
+ .intro-card{width:min(94vw,560px);padding:18px 14px;max-height:calc(100vh - 20px);overflow:auto}
+ .intro h1{font-size:34px;margin:12px 0 4px}
+ .intro h2{font-size:10px;margin-bottom:14px}
+ .intro p{font-size:11px;line-height:1.6;margin-bottom:12px}
+ .class-grid{grid-template-columns:1fr;gap:6px;margin:10px 0}
+ .class-card{min-height:auto;padding:9px 10px;display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center}
+ .class-card .glyph{grid-row:1/3;font-size:22px}
+ .class-card h3{margin:0;font-size:11px}
+ .class-card p{font-size:9px;margin:0}
+ .class-card small{display:none}
+ .class-card .pick{top:7px;right:8px}
+ .join-field input{width:108px;padding:8px}
+ .intro .begin{padding:9px 14px;font-size:10px}
+ .intro-foot{font-size:7px}
+ .stats{bottom:168px}
+ .hint{bottom:300px}
+ .chat-panel{left:18px;top:206px;width:216px;padding:6px}
+ .chat-feed{height:50px;font-size:9px}
+ .quick-row button{font-size:7px;padding:3px 4px}
+ .chat-form input{font-size:9px;padding:5px}
+ .room-badge{font-size:7px;letter-spacing:.6px}
+}
+@media(min-width:701px){.stick-area{left:306px}}
+@media(max-width:390px){.chat-panel{width:196px;top:198px}.chat-feed{height:42px}}
+/* ── Boss, gold, merchants and loot ─────────────────────────── */
+.goldline{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid rgba(222,198,147,.16);font-size:8px;letter-spacing:1.5px;color:#a9a48f}
+.goldline b{font:600 12px Georgia,serif;color:#e5c889;letter-spacing:.5px}
+.bossbar{position:absolute;left:50%;top:62px;transform:translateX(-50%) translateY(-8px);width:min(440px,52vw);padding:8px 12px 7px;background:linear-gradient(180deg,rgba(20,10,14,.9),rgba(8,8,11,.72));border:1px solid rgba(214,91,91,.36);opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility .3s;z-index:4;pointer-events:none;backdrop-filter:blur(5px)}
+.bossbar.show{opacity:1;visibility:visible;transform:translateX(-50%)}
+.bossname{font:10px Georgia,serif;letter-spacing:2px;color:#f0c5b5;text-align:center;margin-bottom:5px}
+.boss-track{height:8px;background:#1b0e12;border:1px solid #7b2a32;overflow:hidden}
+.boss-fill{height:100%;width:100%;background:linear-gradient(90deg,#6b111b,#d84040,#ff8b62);box-shadow:0 0 14px rgba(216,64,64,.6);transition:width .2s}
+.bossmeta{display:flex;justify-content:space-between;font-size:8px;color:#b89d96;letter-spacing:1px;margin-top:4px}
+.prompt.show{opacity:1}
+.prompt.interactive{pointer-events:auto;cursor:pointer;padding:8px 13px;border:1px solid rgba(229,200,137,.45);background:rgba(8,13,16,.8)}
+.shop{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,7,10,.74);backdrop-filter:blur(5px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.shop.open{opacity:1;visibility:visible}
+.shop-card{width:min(660px,94vw);max-height:86vh;overflow:auto;background:linear-gradient(160deg,#141a20,#090d12);border:1px solid rgba(229,200,137,.38);box-shadow:0 24px 80px rgba(0,0,0,.8);padding:20px}
+.shop-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid rgba(222,198,147,.18);padding-bottom:12px}
+.shop-head h2{font:500 22px Georgia,serif;letter-spacing:1px;margin:4px 0 0;color:#f2e8d4}
+.shop-close{background:transparent;border:1px solid rgba(229,200,137,.3);color:#d9cba8;font:18px Georgia,serif;width:32px;height:32px;cursor:pointer;line-height:1}
+.shop-close:hover{border-color:#e5c889;color:#fff}
+.shop-wallet{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px;font-size:9px;letter-spacing:1.4px;color:#9fa29c}
+.shop-wallet b{font:600 16px Georgia,serif;color:#e5c889}
+.shop-tabs{display:flex;gap:5px;margin:10px 0 2px}
+.shop-tabs button{flex:1;background:rgba(255,255,255,.03);border:1px solid rgba(214,189,124,.2);color:#b9b3a5;padding:7px;font:8px Georgia,serif;letter-spacing:1.2px;cursor:pointer}
+.shop-tabs button.active{border-color:#e5c889;color:#f2e8d4;background:rgba(229,200,137,.08)}
+.shop-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.shop-item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 10px;border:1px solid rgba(222,198,147,.14);background:rgba(255,255,255,.025)}
+.shop-item .name{font:600 12px Georgia,serif;letter-spacing:.6px;color:#e9dfcd}
+.shop-item .meta{font-size:9px;color:#969a95;margin-top:3px;line-height:1.4}
+.shop-item button{background:rgba(229,200,137,.08);border:1px solid rgba(229,200,137,.4);color:#e5c889;font:8px Arial,sans-serif;letter-spacing:1px;padding:7px 9px;cursor:pointer;min-width:62px}
+.shop-item button:hover:not(:disabled){background:rgba(229,200,137,.18);color:#fff}
+.shop-item button:disabled{opacity:.36;cursor:not-allowed}
+.shop-item.owned{border-color:rgba(101,209,166,.35)}
+.shop-empty{font-size:10px;color:#8f948e;padding:14px 4px;text-align:center;font-style:italic}
+.rarity-common{color:#c8c8c0}.rarity-rare{color:#67a8ff}.rarity-epic{color:#c083ff}.rarity-legendary{color:#ffb44d}
+.shop-item.rarity-common{border-left:2px solid #8e918d}.shop-item.rarity-rare{border-left:2px solid #67a8ff}.shop-item.rarity-epic{border-left:2px solid #c083ff}.shop-item.rarity-legendary{border-left:2px solid #ffb44d}
+@media(max-width:700px){
+ .bossbar{top:50px;width:min(320px,58vw);padding:6px 8px}
+ .bossname{font-size:8px;letter-spacing:1.2px}
+ .bossmeta{font-size:7px}
+ .goldline{font-size:7px;margin-top:6px}
+ .goldline b{font-size:10px}
+ .shop{padding:8px}
+ .shop-card{padding:14px;max-height:92vh}
+ .shop-head h2{font-size:18px}
+ .shop-item{padding:8px;gap:6px}
+ .shop-item .name{font-size:10px}
+ .shop-item .meta{font-size:8px}
+ .shop-item button{font-size:7px;padding:6px;min-width:52px}
+}
 </style>
 </head>
 <body>
@@ -15,20 +133,30 @@
 <div class="hud">
  <div class="topline"><div class="sigil"><span>✦</span></div><div><div class="brand">ASHENVEIL</div><div class="chapter">THE GLOAMING PATH</div></div></div>
  <div class="quest"><div class="eyebrow">A forgotten promise</div><h2>Follow the old road</h2><p>Seek the bell tower above the wood.<br>Beware what stirs beneath the blue boughs.</p></div>
- <div class="right-top"><div class="zone-label" id="zone">GREYHOLLOW</div><div class="weather">DUSK · 19:42</div></div>
+ <div class="right-top"><div><div class="zone-label" id="zone">GREYHOLLOW</div><div class="room-badge" id="roomBadge"><span class="dot"></span><span id="roomStatus">SOLO · 1/10</span></div></div><div class="weather">DUSK · 19:42</div></div>
  <div class="map-wrap"><canvas id="minimap" width="180" height="180"></canvas></div><div class="map-caption">NORTH · THE OLD ROAD</div>
  <div class="hint" id="hint"></div><div class="prompt" id="prompt"></div><div class="toast" id="toast"></div>
- <div class="stats"><div class="statrow"><span>VITALITY</span><span id="hptext">100 / 100</span></div><div class="bar"><div class="fill health" id="hpfill" style="width:100%"></div></div><div class="statrow"><span>STAMINA</span><span id="sttext">100 / 100</span></div><div class="bar"><div class="fill stamina" id="stfill" style="width:100%"></div></div><div class="xp"><div class="fill" id="xpfill" style="width:12%"></div></div><small id="level">WAYFARER · LEVEL 1</small></div>
+ <div class="bossbar" id="bossbar"><div class="bossname">THE HOLLOW CROWN · DEMON OF THE RUINS</div><div class="boss-track"><div class="boss-fill" id="bossFill"></div></div><div class="bossmeta"><span id="bossHpText">1200 / 1200</span><span id="bossState">DORMANT</span></div></div>
+ <div class="chat-panel" id="chatPanel"><div class="chat-head"><span>ROOM CHAT</span><span id="chatCount">1 / 10</span></div><div class="chat-feed" id="chatFeed"></div><div class="quick-row" id="quickRow"><button type="button" data-chat="On my way.">On my way</button><button type="button" data-chat="Need help!">Need help</button><button type="button" data-chat="Well fought.">Well fought</button><button type="button" data-chat="To the bell tower.">To the bell</button></div><form class="chat-form" id="chatForm"><input id="chatInput" maxlength="80" placeholder="Speak to the room…" autocomplete="off"><button type="submit">SEND</button></form></div>
+ <div class="stats"><div class="statrow"><span>VITALITY</span><span id="hptext">100 / 100</span></div><div class="bar"><div class="fill health" id="hpfill" style="width:100%"></div></div><div class="statrow"><span>STAMINA</span><span id="sttext">100 / 100</span></div><div class="bar"><div class="fill stamina" id="stfill" style="width:100%"></div></div><div class="xp"><div class="fill" id="xpfill" style="width:12%"></div></div><small id="level">WAYFARER · LEVEL 1</small><div class="goldline"><span>GOLD</span><b id="goldText">150</b></div></div>
  <div class="stick-area" id="stick"><div class="stick-knob" id="knob"></div><div class="center-mark"></div><div class="stick-label">MOVE</div></div>
- <div class="controls"><div class="action jump" data-action="jump"><b><i>↑</i>JUMP</b></div><div class="action dodge" data-action="dodge"><b><i>⌁</i>DODGE</b></div><div class="action heavy" data-action="heavy"><b><i>✧</i>HEAVY</b></div><div class="action attack" data-action="attack"><b><i>⚔</i>ATTACK</b></div><div class="control-caption">SWIPE TO LOOK</div></div>
+ <div class="controls"><div class="action jump" data-action="jump"><b><i>↑</i>JUMP</b></div><div class="action dodge" data-action="dodge"><b><i>⌁</i>DODGE</b></div><div class="action heavy" data-action="heavy"><b><i>✧</i>HEAVY</b></div><div class="action skill" data-action="skill"><b><i>✦</i><span id="skillLabel">GUARD</span></b></div><div class="action attack" data-action="attack"><b><i>⚔</i>ATTACK</b></div><div class="control-caption">SWIPE TO LOOK · Q CLASS SKILL</div></div>
 </div>
-<div class="intro" id="intro"><div class="intro-card"><div class="intro-mark">✦ &nbsp; A TALE FROM THE ASHENVEIL &nbsp; ✦</div><h1>ASHENVEIL</h1><h2>THE GLOAMING PATH</h2><p>When the sun abandons the valley, old things wake beneath the roots. Take up your blade, Wayfarer. The road to the bell tower is not empty.</p><button class="begin" id="begin">ENTER THE GLOAMING</button><small>WASD / ARROWS TO MOVE · MOUSE DRAG TO LOOK · SPACE TO DODGE</small><small class="mobile-note">USE THE JOYSTICK AND ACTIONS TO SURVIVE</small></div></div>
+<div class="shop" id="shop"><div class="shop-card"><div class="shop-head"><div><div class="eyebrow" id="shopKind">GREYHOLLOW BLACKSMITH</div><h2 id="shopTitle">The Ember Forge</h2></div><button type="button" class="shop-close" id="shopClose">×</button></div><div class="shop-wallet"><span>YOUR PURSE</span><b><span id="shopGold">150</span> GOLD</b></div><div class="shop-tabs" id="shopTabs"><button type="button" data-shop="smith" class="active">BLACKSMITH</button><button type="button" data-shop="potions">POTION MERCHANT</button></div><div class="shop-list" id="shopList"></div></div></div>
+<div class="intro" id="intro"><div class="intro-card"><div class="intro-mark">✦ &nbsp; A TALE FROM THE ASHENVEIL &nbsp; ✦</div><h1>ASHENVEIL</h1><h2>THE GLOAMING PATH</h2><p>When the sun abandons the valley, old things wake beneath the roots. Choose your calling and walk the old road with up to ten wanderers.</p>
+<div class="class-grid" id="classGrid">
+<button type="button" class="class-card selected" data-class="knight"><span class="pick">CHOSEN</span><div class="glyph">⚔</div><h3>DREAD KNIGHT</h3><p>Greatsword &amp; shield block</p><small>Hold GUARD to weather the dark</small></button>
+<button type="button" class="class-card" data-class="stalker"><span class="pick">CHOSEN</span><div class="glyph">⌁</div><h3>SHADOW STALKER</h3><p>Dual daggers &amp; shadow dash</p><small>Become the space between heartbeats</small></button>
+<button type="button" class="class-card" data-class="warlock"><span class="pick">CHOSEN</span><div class="glyph">✧</div><h3>BLOOD WARLOCK</h3><p>Dark staff &amp; life-drain spell</p><small>Take their blood. Keep your own.</small></button>
+</div>
+<div class="join-row"><label class="join-field"><span>WANDERER NAME</span><input id="playerName" maxlength="14" value="WAYFARER" autocomplete="off" spellcheck="false"></label><label class="join-field"><span>ROOM CODE</span><input id="roomCode" maxlength="12" value="GLOAMING" autocomplete="off" spellcheck="false"></label><button class="begin" id="begin">ENTER THE GLOAMING</button></div>
+<div class="intro-foot">ROOMS HOLD 10 WANDERERS · WASD / ARROWS · MOUSE DRAG · J STRIKE · K HEAVY · Q CLASS SKILL</div><small class="mobile-note">JOYSTICK · SWIPE TO LOOK · ACTION BUTTONS · QUICK CHAT</small></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const mount=document.querySelector('#game');
+const mount=document.querySelector('#game'),LITE=new URLSearchParams(location.search).has('lite');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x111921);scene.fog=new THREE.FogExp2(0x111921,.012);
 const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,240);camera.position.set(0,5,12);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;mount.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:!LITE,powerPreference:'high-performance'});renderer.setPixelRatio(LITE?.8:Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x9db6d2,0x211c20,1.35));const moon=new THREE.DirectionalLight(0xb4c9e6,2.1);moon.position.set(-32,48,-34);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);moon.shadow.camera.left=-75;moon.shadow.camera.right=75;moon.shadow.camera.top=75;moon.shadow.camera.bottom=-75;scene.add(moon);
 const mat=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const stone=mat(0x41444a),darkStone=mat(0x282e34),roofMat=mat(0x282a31),wood=mat(0x49372c),bark=mat(0x302a2b),leafMats=[mat(0x172b2b),mat(0x18342f),mat(0x202c38)],grassMat=mat(0x273b32),roadMat=mat(0x55514b),gold=mat(0xb38a51,.5,.5),armor=mat(0x343b43,.35,.55),cloakMat=mat(0x432d35),skin=mat(0xb28b72),glowMat=new THREE.MeshStandardMaterial({color:0x55efcf,emissive:0x20d7c1,emissiveIntensity:2,roughness:.35}),torchGlow=new THREE.MeshStandardMaterial({color:0xffb752,emissive:0xff7020,emissiveIntensity:2.7});
@@ -41,7 +169,7 @@ function groundPatch(x,z,sx,sz,material){const m=new THREE.Mesh(new THREE.PlaneG
 const floorMat=mat(0x242d2d);groundPatch(0,-35,150,155,floorMat);
 const road=groundPatch(0,-38,5.5,104,roadMat);road.material=mat(0x514d47);road.position.y=.008;
 for(let i=0;i<36;i++){const z=10-i*2.7,x=(Math.random()-.5)*3;const peb=addMesh(scene,sphereGeo,mat(i%2?0x777066:0x393b3b),x,.04,z,.12+Math.random()*.18,.035,.16+Math.random()*.2);peb.rotation.y=Math.random()*3}
-const worldLights=[];function pointLight(color,intensity,dist,x,y,z){const l=new THREE.PointLight(color,intensity,dist,2);l.position.set(x,y,z);scene.add(l);worldLights.push(l);return l}
+const worldLights=[];function pointLight(color,intensity,dist,x,y,z){if(LITE)return null;const l=new THREE.PointLight(color,intensity,dist,2);l.position.set(x,y,z);scene.add(l);worldLights.push(l);return l}
 // old town: timber-and-stone homes, lanterns and a welcoming gate
 function house(x,z,w,d,h,seed=0){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,0,h/2,0,w,h,d,stone);box(g,0,h+.34,0,w*1.12,.28,d*1.12,darkStone);const roof=cylinder(g,0,h+.95,0,0,w*.78,1.65,roofMat,4);roof.rotation.y=Math.PI/4;roof.scale.z=d*.8;box(g,0,1.15,d/2+.03,w*.18,2.3,.12,darkStone);box(g,0,2.13,d/2+.1,w*.26,.13,.1,wood);box(g,-.1,2.42,d/2+.1,.09,.55,.09,wood);box(g,.1,2.42,d/2+.1,.09,.55,.09,wood);for(let j=-1;j<=1;j+=2){box(g,j*w*.31,1.2,d/2+.04,.07,2.4,.08,wood)}
 if(seed%2===0){const glow=addMesh(g,sphereGeo,torchGlow,0,2.9,d/2+.4,.12,.17,.12);pointLight(0xff9a43,2.2,9,x,3,z+d/2+.55)}return g}
@@ -55,7 +183,7 @@ for(let i=0;i<4;i++){const z=-77-i*1.7;box(scene,0,.25,z,22-i*2,.5,16-i*1.4,mat(
 for(const x of [-7,-2,4,8]){box(scene,x,2.3,-82,.9,4.6,.9,stone);box(scene,x,4.8,-82,.12,.3,.12,gold)}
 box(scene,0,5.1,-82,10,.7,.9,stone);box(scene,-4,3.5,-82,1,3,1,stone);box(scene,4,3.5,-82,1,3,1,stone);box(scene,0,7.8,-87,2,10,2,darkStone);cylinder(scene,0,13,-87,1.45,0,2.5,roofMat,6);box(scene,0,3,-88,15,1,11,darkStone);
 // climbable-looking rock shoulders around the shrine
-for(let i=0;i<23;i++){const a=i/23*Math.PI*2,r=14+Math.random()*5,x=Math.cos(a)*r,z=-83+Math.sin(a)*r*.62;const rock=addMesh(scene,sphereGeo,mat(i%3?0x343c42:0x4a4b4a),x,.5+Math.random()*1.5,z,1.2+Math.random()*2,1.3+Math.random()*2,1+Math.random()*1.5);rock.rotation.y=Math.random()*3}
+for(let i=0;i<23;i++){const a=i/23*Math.PI*2,r=14+Math.random()*5,x=Math.cos(a)*r,z=-83+Math.sin(a)*r*.62;if(Math.abs(x)<5.5&&z>-82&&z<-64)continue;const rock=addMesh(scene,sphereGeo,mat(i%3?0x343c42:0x4a4b4a),x,.5+Math.random()*1.5,z,1.2+Math.random()*1.5,1.3+Math.random()*1.7,1+Math.random()*1.2);rock.rotation.y=Math.random()*3}
 // spectral woodland hemming the road, denser and more luminous beyond the gate
 const treeData=[];
 function tree(x,z,scale=1,glowing=false){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);scene.add(g);const height=4.5+Math.random()*3;cylinder(g,0,height*.42,0,.24,.42,height*.84,bark,7);for(let b=0;b<3;b++){const branch=cylinder(g,(Math.random()-.5)*1.3,height*(.45+b*.12),0,.1,.2,1.5,bark,6);branch.rotation.z=(Math.random()-.5)*1.4;branch.rotation.x=(Math.random()-.5)*.8}
@@ -67,36 +195,613 @@ const plantData=[];for(let i=0;i<90;i++){const z=-26-Math.random()*53,side=Math.
 // lantern posts in the town and at the threshold
 function lantern(x,z){cylinder(scene,x,1.6,z,.11,.14,3.2,wood,7);box(scene,x,3.16,z,.72,.68,.72,darkStone);const core=addMesh(scene,sphereGeo,torchGlow,x,3.18,z,.18,.25,.18);for(const dx of [-.32,.32])box(scene,x+dx,3.16,z,.07,.8,.07,wood);pointLight(0xff9b4a,3.1,13,x,3.3,z)}
 for(const z of [7,-8,-16,-23,-43]){lantern(-4,z);lantern(4,z)}
-// hero, built from readable low-poly armor pieces
+// three callings, each with a readable silhouette and signature weapon
+const classDefs={
+ knight:{label:'Dread Knight',short:'DREAD KNIGHT',color:0xd8b36b,cloth:0x382a31,armor:0x464d57,accent:0x8e2f38,speed:4.05,atk:34,heavy:56,range:2.8,hrange:3.5,skill:'GUARD'},
+ stalker:{label:'Shadow Stalker',short:'SHADOW STALKER',color:0x9a7bd6,cloth:0x222536,armor:0x30364a,accent:0x5d3d8f,speed:5.05,atk:22,heavy:42,range:2.25,hrange:2.95,skill:'SHADOW'},
+ warlock:{label:'Blood Warlock',short:'BLOOD WARLOCK',color:0xc45b6d,cloth:0x2b1825,armor:0x3d2430,accent:0x7d1f36,speed:4.35,atk:27,heavy:46,range:2.55,hrange:3.2,skill:'DRAIN'}
+};
 const hero=new THREE.Group();scene.add(hero);hero.position.set(0,0,8);
-const body=new THREE.Group();hero.add(body);const robe=addMesh(body,sphereGeo,cloakMat,0,1.15,0,.52,.78,.34);robe.rotation.x=-.06;box(body,0,1.47,-.02,.7,.52,.46,armor);const chest=addMesh(body,sphereGeo,mat(0x555751,.45,.45),0,1.54,-.27,.28,.26,.08);const head=addMesh(body,sphereGeo,skin,0,2.1,-.04,.25,.31,.25);const helm=addMesh(body,sphereGeo,armor,0,2.28,-.04,.31,.19,.3);const helmNose=box(body,0,2.12,-.29,.07,.26,.09,gold);box(body,0,2.24,-.31,.27,.055,.035,mat(0xd4b567,.4,.7));
-const armL=addMesh(body,sphereGeo,armor,-.43,1.48,-.02,.18,.42,.2),armR=addMesh(body,sphereGeo,armor,.43,1.48,-.02,.18,.42,.2),legL=addMesh(body,sphereGeo,darkStone,-.2,.5,0,.19,.5,.22),legR=addMesh(body,sphereGeo,darkStone,.2,.5,0,.19,.5,.22);
-const cape=addMesh(body,sphereGeo,cloakMat,0,1.16,.27,.48,.68,.12);cape.rotation.x=-.2;
-const sword=new THREE.Group();body.add(sword);sword.position.set(.56,1.4,-.23);sword.rotation.x=-.15;const blade=box(sword,0,.5,0,.095,1.06,.045,mat(0xc3cbd0,.22,.85));const edge=box(sword,.05,.5,0,.025,.95,.05,mat(0xf0dda0,.22,.8));box(sword,0,.02,0,.38,.09,.13,gold);cylinder(sword,0,-.2,0,.07,.09,.34,wood,8);
+const body=new THREE.Group();hero.add(body);
+let armL,armR,legL,legR,weaponGroup,offhandGroup,shieldGroup,staffOrb,classAura,classId='knight',selectedClass='knight';
+const equipment={weapon:null,armor:null};
+function buildHero(id){
+ classId=classDefs[id]?id:'knight';const def=classDefs[classId],wpn=equipment.weapon,arm=equipment.armor;
+ while(body.children.length)body.remove(body.children[0]);body.rotation.set(0,0,0);
+ const clothColor=arm?new THREE.Color(arm.tint).multiplyScalar(.46).getHex():def.cloth;
+ const cloth=mat(clothColor),armorM=mat(arm?.tint??def.armor,.42,.4),trim=mat(arm?.glow||def.color,.35,.55),accentM=mat(arm?.glow||def.accent,.55,.35);
+ const bladeMat=mat(wpn?.tint??0xc3cbd0,.22,.85),gemColor=wpn?.glow||wpn?.tint||def.color,gemMat=new THREE.MeshStandardMaterial({color:gemColor,emissive:gemColor,emissiveIntensity:wpn?2.4:.9,roughness:.3});
+ const robe=addMesh(body,sphereGeo,cloth,0,1.12,0,.52,.8,.35);robe.rotation.x=-.06;
+ box(body,0,1.46,-.02,.7,.52,.46,armorM);addMesh(body,sphereGeo,arm?gemMat:mat(def.accent,.45,.4),0,1.54,-.27,.28,.26,.08);
+ if(arm){addMesh(body,sphereGeo,armorM,-.52,1.72,-.02,.24,.18,.27);addMesh(body,sphereGeo,armorM,.52,1.72,-.02,.24,.18,.27);box(body,0,1.63,-.29,.52,.055,.05,trim)}
+ addMesh(body,sphereGeo,skin,0,2.1,-.04,.25,.31,.25);
+ if(classId==='knight'){
+  addMesh(body,sphereGeo,armorM,0,2.28,-.04,.32,.2,.3);box(body,0,2.11,-.29,.07,.27,.09,trim);box(body,0,2.42,-.05,.08,.34,.5,accentM);
+ }else if(classId==='stalker'){
+  const hood=addMesh(body,coneGeo,mat(0x17131f),0,2.24,0,.44,.55,.42);hood.rotation.y=.2;box(body,0,2.03,-.28,.34,.11,.07,mat(0x0d0a12));
+ }else{
+  addMesh(body,sphereGeo,mat(0x1c121e),0,2.27,-.02,.35,.3,.34);for(const ex of [-.09,.09])addMesh(body,sphereGeo,new THREE.MeshBasicMaterial({color:0xff5d78}),ex,2.12,-.29,.036,.036,.03);
+ }
+ armL=addMesh(body,sphereGeo,armorM,-.43,1.48,-.02,.18,.42,.2);armR=addMesh(body,sphereGeo,armorM,.43,1.48,-.02,.18,.42,.2);
+ legL=addMesh(body,sphereGeo,darkStone,-.2,.5,0,.19,.5,.22);legR=addMesh(body,sphereGeo,darkStone,.2,.5,0,.19,.5,.22);
+ const cape=addMesh(body,sphereGeo,cloth,0,1.16,.27,.48,.68,.12);cape.rotation.x=-.2;
+ weaponGroup=new THREE.Group();body.add(weaponGroup);offhandGroup=null;shieldGroup=null;staffOrb=null;
+ if(classId==='knight'){
+  weaponGroup.position.set(.6,1.4,-.16);weaponGroup.rotation.x=-.16;
+  box(weaponGroup,0,.78,0,.15,1.72,.055,bladeMat);box(weaponGroup,.055,.78,0,.035,1.55,.06,mat(wpn?.glow||0xf0dda0,.22,.8));
+  box(weaponGroup,0,.02,0,.52,.1,.15,trim);cylinder(weaponGroup,0,-.24,0,.075,.095,.42,wood,8);addMesh(weaponGroup,sphereGeo,trim,0,-.48,0,.1,.1,.1);addMesh(weaponGroup,sphereGeo,gemMat,0,.12,-.09,.083,.083,.05);
+  shieldGroup=new THREE.Group();body.add(shieldGroup);shieldGroup.position.set(-.53,1.34,-.12);shieldGroup.rotation.y=.12;
+  box(shieldGroup,0,0,0,.7,.95,.12,armorM);box(shieldGroup,0,0,-.075,.56,.8,.03,accentM);box(shieldGroup,0,.36,0,.5,.08,.15,trim);addMesh(shieldGroup,sphereGeo,trim,0,0,-.13,.16,.16,.08);addMesh(shieldGroup,sphereGeo,gemMat,0,0,-.18,.09,.09,.06);
+  offhandGroup=shieldGroup;
+ }else if(classId==='stalker'){
+  weaponGroup.position.set(.5,1.38,-.16);weaponGroup.rotation.x=-.2;
+  box(weaponGroup,0,.44,0,.07,.74,.035,bladeMat);box(weaponGroup,0,.02,0,.25,.06,.09,trim);cylinder(weaponGroup,0,-.18,0,.05,.06,.24,wood,7);addMesh(weaponGroup,sphereGeo,gemMat,0,.09,-.05,.05,.05,.04);
+  offhandGroup=new THREE.Group();body.add(offhandGroup);offhandGroup.position.set(-.5,1.38,-.16);offhandGroup.rotation.x=-.2;
+  box(offhandGroup,0,.44,0,.07,.74,.035,bladeMat);box(offhandGroup,0,.02,0,.25,.06,.09,trim);cylinder(offhandGroup,0,-.18,0,.05,.06,.24,wood,7);addMesh(offhandGroup,sphereGeo,gemMat,0,.09,-.05,.05,.05,.04);
+ }else{
+  weaponGroup.position.set(.58,1.35,-.18);weaponGroup.rotation.x=-.12;
+  const orbColor=wpn?.glow||0xff6680,orbEm=wpn?.glow||0xd4214a;
+  cylinder(weaponGroup,0,.4,0,.055,.07,2.15,mat(0x2a1c20),7);addMesh(weaponGroup,sphereGeo,new THREE.MeshStandardMaterial({color:orbColor,emissive:orbEm,emissiveIntensity:2.8,roughness:.3}),0,1.53,0,.2,.24,.2);
+  for(const a of [-.16,.16]){const p=cylinder(weaponGroup,a,.55,0,.025,.035,.55,trim,5);p.rotation.z=a*1.8}
+  offhandGroup=new THREE.Group();body.add(offhandGroup);offhandGroup.position.set(-.5,1.36,-.18);
+  addMesh(offhandGroup,sphereGeo,new THREE.MeshStandardMaterial({color:orbColor,emissive:orbEm,emissiveIntensity:2.4,roughness:.35}),0,0,0,.14,.17,.14);
+  staffOrb=weaponGroup.children[1];
+ }
+ if(classAura)hero.remove(classAura);
+ classAura=new THREE.Mesh(new THREE.RingGeometry(.55,.88,28),new THREE.MeshBasicMaterial({color:arm?.glow||def.color,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}));
+ classAura.rotation.x=-Math.PI/2;classAura.position.y=.035;hero.add(classAura);
+}
+buildHero('knight');
+// remote wanderers are lightweight class-coloured avatars with a floating name
+function makeNameTexture(name,cls){
+ const def=classDefs[cls]||classDefs.knight,c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+ g.clearRect(0,0,512,128);g.textAlign='center';g.shadowColor='#000';g.shadowBlur=10;g.font='600 38px Georgia,serif';g.fillStyle='#f5ecda';g.fillText(name.slice(0,16),256,52);
+ g.shadowBlur=6;g.font='600 20px Arial,sans-serif';g.fillStyle='#'+def.color.toString(16).padStart(6,'0');g.fillText(def.short,256,86);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;
+}
+function makeRemoteAvatar(cls){
+ const def=classDefs[cls]||classDefs.knight,g=new THREE.Group();
+ const cloth=mat(def.cloth),armorM=mat(def.armor,.45,.4),trim=mat(def.color,.35,.55);
+ addMesh(g,sphereGeo,cloth,0,1.12,0,.5,.78,.35);box(g,0,1.46,-.02,.68,.5,.44,armorM);
+ addMesh(g,sphereGeo,skin,0,2.05,-.04,.24,.3,.24);
+ if(cls==='knight'){addMesh(g,sphereGeo,armorM,0,2.2,-.04,.31,.2,.3);box(g,0,2.06,-.28,.07,.24,.08,trim);}
+ else if(cls==='stalker'){const hood=addMesh(g,coneGeo,mat(0x17131f),0,2.18,0,.42,.55,.4);box(g,0,2.02,-.27,.32,.1,.06,mat(0x0d0a12));}
+ else{addMesh(g,sphereGeo,mat(0x1c121e),0,2.24,-.02,.34,.29,.33);for(const ex of [-.09,.09])addMesh(g,sphereGeo,new THREE.MeshBasicMaterial({color:0xff5d78}),ex,2.1,-.3,.035,.035,.03);}
+ addMesh(g,sphereGeo,armorM,-.42,1.4,-.02,.16,.38,.18);addMesh(g,sphereGeo,armorM,.42,1.4,-.02,.16,.38,.18);
+ addMesh(g,sphereGeo,cloth,-.2,.5,0,.18,.48,.2);addMesh(g,sphereGeo,cloth,.2,.5,0,.18,.48,.2);
+ const weapon=new THREE.Group();g.add(weapon);let offhand=null;
+ if(cls==='knight'){
+  weapon.position.set(.6,1.4,-.16);box(weapon,0,.75,0,.14,1.55,.05,mat(0xc3cbd0,.25,.8));box(weapon,0,.02,0,.48,.09,.14,trim);
+  offhand=new THREE.Group();g.add(offhand);offhand.position.set(-.53,1.34,-.12);box(offhand,0,0,0,.68,.9,.11,armorM);box(offhand,0,0,-.07,.54,.76,.03,mat(def.accent,.55,.35));
+ }else if(cls==='stalker'){
+  weapon.position.set(.5,1.38,-.16);box(weapon,0,.4,0,.07,.7,.035,mat(0xd5dbe0,.2,.85));box(weapon,0,.02,0,.24,.06,.09,trim);
+  offhand=new THREE.Group();g.add(offhand);offhand.position.set(-.5,1.38,-.16);box(offhand,0,.4,0,.07,.7,.035,mat(0xd5dbe0,.2,.85));box(offhand,0,.02,0,.24,.06,.09,trim);
+ }else{
+  weapon.position.set(.58,1.35,-.18);cylinder(weapon,0,.4,0,.05,.065,2.05,mat(0x2a1c20),7);addMesh(weapon,sphereGeo,new THREE.MeshStandardMaterial({color:0xff6680,emissive:0xd4214a,emissiveIntensity:2.8,roughness:.3}),0,1.5,0,.19,.23,.19);
+ }
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.52,.82,24),new THREE.MeshBasicMaterial({color:def.color,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=.03;g.add(ring);
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:makeNameTexture('WANDERER',cls),transparent:true,depthWrite:false}));
+ sprite.scale.set(3.4,.85,1);sprite.position.y=3.15;g.add(sprite);
+ return{group:g,weapon,offhand,sprite,ring};
+}
 // spectral enemies wake along the old road
-const enemies=[];function makeEnemy(x,z,type='wraith'){const group=new THREE.Group();scene.add(group);group.position.set(x,0,z);const m=type==='wraith'?new THREE.MeshStandardMaterial({color:0x263e48,emissive:0x12313a,emissiveIntensity:1.3,roughness:.55}):mat(0x57443d);const shroud=addMesh(group,sphereGeo,m,0,1.05,0,.45,.8,.37);const skull=addMesh(group,sphereGeo,type==='wraith'?glowMat:mat(0x6a5747),0,1.95,-.02,.28,.31,.26);const eyeMat=new THREE.MeshBasicMaterial({color:type==='wraith'?0x73ffe1:0xef6c4c});for(const ex of [-.1,.1])addMesh(group,sphereGeo,eyeMat,ex,1.99,-.25,.045,.045,.035);const bladeE=box(group,.45,1.2,-.08,.09,.85,.08,mat(0x9ba6a4,.3,.5));group.userData={hp:type==='wraith'?55:75,max:type==='wraith'?55:75,type,attack:0,phase:Math.random()*6,hit:0,dead:false,parts:[shroud,skull,bladeE]};enemies.push(group);return group}
+const enemies=[];function makeEnemy(x,z,type='wraith'){const baseY=z<-69?.5:0;const group=new THREE.Group();scene.add(group);group.position.set(x,baseY,z);const m=type==='wraith'?new THREE.MeshStandardMaterial({color:0x263e48,emissive:0x12313a,emissiveIntensity:1.3,roughness:.55}):mat(0x57443d);const shroud=addMesh(group,sphereGeo,m,0,1.05,0,.45,.8,.37);const skull=addMesh(group,sphereGeo,type==='wraith'?glowMat:mat(0x6a5747),0,1.95,-.02,.28,.31,.26);const eyeMat=new THREE.MeshBasicMaterial({color:type==='wraith'?0x73ffe1:0xef6c4c});for(const ex of [-.1,.1])addMesh(group,sphereGeo,eyeMat,ex,1.99,-.25,.045,.045,.035);const bladeE=box(group,.45,1.2,-.08,.09,.85,.08,mat(0x9ba6a4,.3,.5));group.userData={hp:type==='wraith'?55:75,max:type==='wraith'?55:75,type,attack:0,phase:Math.random()*6,hit:0,dead:false,baseY,parts:[shroud,skull,bladeE]};enemies.push(group);return group}
 makeEnemy(-2.2,-31,'wraith');makeEnemy(2.5,-47,'wraith');makeEnemy(-3,-59,'raider');makeEnemy(4,-69,'wraith');makeEnemy(-1,-79,'raider');
+// roaming skeleton packs in the Gloaming Wood
+function makeSkeleton(x,z){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,0,z);
+ const bone=mat(0xd8d1bd,.85,.05),darkBone=mat(0x2a2528),rust=mat(0x6b5a4a,.7,.3),rag=mat(0x26302d);
+ addMesh(g,sphereGeo,bone,0,1.88,0,.25,.28,.25);
+ for(const ex of [-.09,.09])addMesh(g,sphereGeo,new THREE.MeshBasicMaterial({color:0x7dffd8}),ex,1.9,-.23,.045,.05,.035);
+ box(g,0,1.6,0,.08,.28,.08,bone);
+ for(let i=0;i<3;i++)box(g,0,1.44-i*.17,0,.5-i*.06,.06,.22,bone);
+ const armL=addMesh(g,sphereGeo,bone,-.4,1.38,-.05,.07,.38,.08);armL.rotation.z=-.22;
+ const armR=addMesh(g,sphereGeo,bone,.4,1.38,-.05,.07,.38,.08);armR.rotation.z=.22;
+ box(g,.46,1.08,-.1,.08,.78,.07,rust);box(g,.46,.72,-.1,.26,.07,.09,darkBone);
+ for(const side of [-1,1]){const leg=addMesh(g,sphereGeo,bone,side*.16,.55,0,.075,.5,.085);leg.rotation.z=side*.05}
+ const hood=addMesh(g,coneGeo,rag,0,2.08,.06,.34,.3,.34);hood.rotation.y=.3;
+ box(g,0,.92,0,.46,.22,.3,rag);
+ g.userData={hp:42,max:42,type:'skeleton',attack:0,phase:Math.random()*6,hit:0,dead:false,homeX:x,homeZ:z,baseY:0};
+ enemies.push(g);return g;
+}
+for(const [sx,sz] of [[-8,-30],[7,-35],[-6,-41],[9,-46],[-10,-51],[5,-55],[-5,-62],[10,-65],[-8,-70],[6,-73]])makeSkeleton(sx,sz);
+// the Hollow Crown: a giant demon boss guarding the hilltop ruins
+let boss=null;
+function makeBoss(){
+ const g=new THREE.Group();g.position.set(0,.55,-80);scene.add(g);
+ const hide=new THREE.MeshStandardMaterial({color:0x7d3340,emissive:0x3b0810,emissiveIntensity:.6,roughness:.55,metalness:.18}),hideDark=new THREE.MeshStandardMaterial({color:0x3b1b26,emissive:0x21050a,emissiveIntensity:.45,roughness:.62,metalness:.12}),bone=mat(0xbaa791,.8,.05),goldB=mat(0xe0b35a,.35,.75),steel=mat(0x8a939a,.3,.75);
+ const ember=new THREE.MeshStandardMaterial({color:0xff6a45,emissive:0xff2a18,emissiveIntensity:3.4,roughness:.35});
+ addMesh(g,sphereGeo,hide,0,2.7,0,1.18,1.38,.88);addMesh(g,sphereGeo,hideDark,0,2.2,.4,1.02,1.0,.56);
+ addMesh(g,sphereGeo,ember,0,2.9,-.8,.3,.36,.18);
+ // glowing fissures across the demon's chest and belly
+ for(let i=0;i<5;i++){const cr=box(g,(i-2)*.27,3.05+Math.sin(i*1.9)*.42,-.8,.075,.42+Math.abs(Math.sin(i))*0.2,.07,ember);cr.rotation.z=(i-2)*.3}
+ for(const side of [-1,1]){cylinder(g,side*.55,1.1,0,.35,.45,2.0,hide,8);box(g,side*.55,.16,-.25,.68,.34,1.05,hideDark);const arm=addMesh(g,sphereGeo,hide,side*1.38,2.55,-.25,.38,1.14,.4);arm.rotation.z=-side*.24;addMesh(g,sphereGeo,goldB,side*1.62,1.95,-.32,.33,.2,.36);for(let j=0;j<3;j++)box(g,side*1.55,3.2+j*.16,-.42,.09,.26,.09,ember)}
+ addMesh(g,sphereGeo,hide,0,4.35,-.1,.64,.72,.6);box(g,0,4.14,-.54,.52,.28,.44,hideDark);
+ for(const ex of [-.23,.23]){addMesh(g,sphereGeo,new THREE.MeshBasicMaterial({color:0xfff07a}),ex,4.42,-.58,.09,.08,.06);addMesh(g,sphereGeo,ember,ex,4.2,-.62,.16,.08,.06)}
+ for(const side of [-1,1]){const h=cylinder(g,side*.55,4.86,-.05,.13,.025,1.65,bone,6);h.rotation.z=-side*.55;addMesh(g,sphereGeo,goldB,side*.98,5.4,-.05,.16,.18,.16)}
+ for(let i=-2;i<=2;i++){const c=box(g,i*.22,5.03,-.15,.11,.36,.11,goldB);c.rotation.z=i*.12}
+ addMesh(g,sphereGeo,ember,0,5.05,-.28,.12,.16,.09);
+ for(const side of [-1,1]){const wing=addMesh(g,sphereGeo,hideDark,side*2.1,3.25,.55,2.3,1.75,.18);wing.rotation.z=side*.4;wing.rotation.y=side*.25;const wing2=addMesh(g,sphereGeo,hide,side*2.5,2.45,.75,1.7,1.2,.14);wing2.rotation.z=side*.65}
+ const axe=new THREE.Group();g.add(axe);axe.position.set(1.9,2.65,-.4);axe.rotation.z=-.25;
+ cylinder(axe,0,.5,0,.09,.12,2.6,mat(0x2d2024),7);box(axe,0,1.9,0,.16,1.0,.22,steel);box(axe,.4,1.75,0,.85,.65,.1,steel);box(axe,.52,1.95,0,.05,.72,.13,ember);
+ for(let i=0;i<3;i++)box(g,i%2?-.45:.45,2.2+i*.3,-.72,.08,.3,.08,ember);
+ const rune=new THREE.Mesh(new THREE.RingGeometry(1.9,2.45,42,1),new THREE.MeshBasicMaterial({color:0xff4a2c,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false}));
+ rune.rotation.x=-Math.PI/2;rune.position.y=.035;g.add(rune);
+ g.scale.setScalar(1.3);pointLight(0xff3b24,4,24,0,4,-79);
+ boss={group:g,axe,rune,hp:1200,max:1200,alive:true,attack:0,swing:0,hit:0,phase:0,strike:false,hitDone:false,deadHandled:false,rewarded:false,hitByMe:false,hitters:new Set(),respawnAt:0,baseY:.55,homeX:0,homeZ:-80,baseScale:1.3};
+}
+makeBoss();
+// the town's two merchants: Bran the blacksmith and Ysolde the potion seller
+const merchants=[];
+function makeWorldLabel(text,color){
+ const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.textAlign='center';g.shadowColor='#000';g.shadowBlur=10;g.font='600 30px Georgia,serif';g.fillStyle=color;g.fillText(text,256,58);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));s.scale.set(3.6,.68,1);return s;
+}
+function makeMerchant(kind,x,name,title,accent){
+ const g=new THREE.Group();g.position.set(x,0,6.3);scene.add(g);
+ const stallMat=kind==='smith'?mat(0x4c2a25):mat(0x243b48),cloth=mat(kind==='smith'?0x4a3a30:0x263a4a),metal=mat(0x676d70,.35,.65);
+ box(g,0,.08,0,4.8,.16,3.2,mat(0x342d29));box(g,0,.82,-.8,4.3,1.0,.72,wood);
+ for(const dx of [-2.0,2.0]){cylinder(g,dx,1.7,-.8,.1,.12,3.4,wood,6);cylinder(g,dx,1.7,.8,.1,.12,3.4,wood,6)}
+ box(g,0,3.42,-.7,4.8,.16,2.3,stallMat);box(g,0,3.36,.8,4.8,.1,1.2,stallMat);
+ addMesh(g,sphereGeo,cloth,0,1.37,.1,.5,.75,.34);addMesh(g,sphereGeo,skin,0,2.12,.05,.25,.3,.25);
+ if(kind==='smith'){
+  box(g,0,1.15,.28,.56,.95,.08,mat(0x2d241f));addMesh(g,sphereGeo,mat(0x5b4636),0,1.98,-.2,.24,.2,.14);
+  const ham=cylinder(g,.58,1.55,.1,.05,.06,.8,wood,6);ham.rotation.z=-.35;box(g,.72,1.95,.08,.36,.24,.18,metal);
+  box(g,-1.35,1.38,-.45,.7,.24,.42,metal);box(g,-1.35,1.12,-.45,.4,.3,.32,mat(0x2a2d30));addMesh(g,sphereGeo,new THREE.MeshStandardMaterial({color:0xff8a3a,emissive:0xff4a12,emissiveIntensity:2.4}),1.25,1.38,-.45,.26,.2,.26);
+  for(let i=0;i<3;i++){const rack=cylinder(g,1.55-i*.28,1.9,-.62,.025,.03,.85,metal,5);rack.rotation.z=.12*(i-1)}
+ }else{
+  const hood=addMesh(g,coneGeo,mat(0x1d2c3a),0,2.32,.04,.42,.52,.4);hood.rotation.y=.3;
+  for(const [bx,by,bc] of [[-.95,1.45,0x7fe0c0],[.95,1.45,0xff7b9e],[-.45,1.36,0xffd36a],[.45,1.36,0x8ab8ff]]){addMesh(g,sphereGeo,mat(bc,.3,.1),bx,by,-.55,.14,.2,.14);addMesh(g,sphereGeo,mat(0xd8d9d0,.5,.1),bx,by+.24,-.55,.06,.08,.06)}
+  cylinder(g,0,1.35,-.35,.38,.45,.42,mat(0x222a2c,.6,.3),10);addMesh(g,sphereGeo,new THREE.MeshStandardMaterial({color:0x7fe0c0,emissive:0x27b98c,emissiveIntensity:1.8}),0,1.6,-.35,.31,.12,.31);
+ }
+ const label=makeWorldLabel(`${name} · ${title}`,accent);label.position.set(0,4.1,0);g.add(label);
+ merchants.push({kind,name,title,x,z:6.3,group:g,label});
+}
+makeMerchant('smith',-5.8,'BRAN','BLACKSMITH','#ffb066');
+makeMerchant('potions',5.8,'YSOLDE','POTION MERCHANT','#7fe0c0');
+// online rooms: WebSocket relay first, BroadcastChannel fallback for static hosting
+const uid=()=>globalThis.crypto?.randomUUID?.()||('p'+Math.random().toString(36).slice(2));
+const net={ws:null,bc:null,id:uid(),room:'GLOAMING',name:'WANDERER',active:false,mode:'solo',lastSend:0};
+const remotePlayers=new Map();
+function updateRoomStatus(){
+ const count=remotePlayers.size+1,badge=document.querySelector('#roomBadge'),status=document.querySelector('#roomStatus'),chatCount=document.querySelector('#chatCount');
+ if(status)status.textContent=`${net.room.toUpperCase()} · ${count}/10 · ${net.mode==='online'?'ONLINE':net.mode==='relay'?'LOCAL RELAY':net.mode==='connecting'?'CONNECTING':'SOLO'}`;
+ if(chatCount)chatCount.textContent=`${count} / 10`;
+ if(badge)badge.className='room-badge '+(net.mode==='online'?'online':net.mode==='relay'?'relay':'');
+}
+function addChat(who,text,kind=''){
+ const feed=document.querySelector('#chatFeed');if(!feed)return;
+ const line=document.createElement('div');line.className='chat-line'+(kind?' '+kind:'');
+ if(who){const b=document.createElement('b');b.textContent=who+': ';line.appendChild(b)}
+ line.appendChild(document.createTextNode(String(text).slice(0,140)));feed.appendChild(line);
+ while(feed.children.length>40)feed.removeChild(feed.firstChild);feed.scrollTop=feed.scrollHeight;
+}
+function sendNet(obj){
+ if(net.ws&&net.ws.readyState===1){try{net.ws.send(JSON.stringify(obj))}catch{}}
+ else if(net.bc){try{net.bc.postMessage(obj)}catch{}}
+}
+function upsertRemote(peer){
+ if(!peer||!peer.id||peer.id===net.id)return;
+ const s=peer.state||peer;let r=remotePlayers.get(peer.id);
+ if(!r){
+  const av=makeRemoteAvatar(peer.cls||'knight');scene.add(av.group);
+  r={id:peer.id,name:peer.name||'WANDERER',cls:peer.cls||'knight',...av,tx:Number(s.x)||0,ty:Number(s.y)||0,tz:Number(s.z)||0,try:Number(s.ry)||0,phase:Math.random()*6,swing:0,blocking:false,hp:100};
+  r.group.position.set(r.tx,r.ty,r.tz);remotePlayers.set(peer.id,r);
+ }
+ if(peer.name&&peer.name!==r.name){r.name=peer.name;if(r.sprite.material.map)r.sprite.material.map.dispose();r.sprite.material.map=makeNameTexture(r.name,r.cls);r.sprite.material.needsUpdate=true}
+ if(Number.isFinite(s.x))r.tx=s.x;if(Number.isFinite(s.y))r.ty=s.y;if(Number.isFinite(s.z))r.tz=s.z;if(Number.isFinite(s.ry))r.try=s.ry;
+ if(Number.isFinite(s.hp))r.hp=s.hp;if(typeof s.blocking==='boolean')r.blocking=s.blocking;
+ updateRoomStatus();
+}
+function removeRemote(id){
+ const r=remotePlayers.get(id);if(!r)return;
+ scene.remove(r.group);r.sprite.material.map?.dispose();r.sprite.material.dispose();remotePlayers.delete(id);updateRoomStatus();
+}
+function remoteAction(id,action){
+ const r=remotePlayers.get(id);if(!r)return;
+ if(action==='attack')r.swing=.48;else if(action==='heavy')r.swing=.8;else if(action==='dodge')r.swing=.32;
+ else if(action==='skill'){r.ring.material.opacity=.95;r.swing=.55}
+}
+function animateRemotes(dt){
+ for(const r of remotePlayers.values()){
+  r.group.position.x=THREE.MathUtils.damp(r.group.position.x,r.tx,10,dt);
+  r.group.position.z=THREE.MathUtils.damp(r.group.position.z,r.tz,10,dt);
+  r.group.position.y=THREE.MathUtils.damp(r.group.position.y,r.ty,10,dt)+Math.sin(elapsed*2+r.phase)*.035;
+  let d=((r.try-r.group.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+  r.group.rotation.y+=d*(1-Math.exp(-10*dt));
+  if(r.swing>0){r.swing=Math.max(0,r.swing-dt);const s=Math.sin((1-r.swing/.8)*Math.PI);r.weapon.rotation.x=-.15-s*1.5;if(r.offhand&&r.cls==='stalker')r.offhand.rotation.x=-.15-s*1.2}
+  else{r.weapon.rotation.x=-.15;if(r.offhand&&r.cls==='stalker')r.offhand.rotation.x=-.15}
+  if(r.offhand&&r.cls==='knight'){r.offhand.position.z=THREE.MathUtils.damp(r.offhand.position.z,r.blocking?-.55:-.12,12,dt);r.offhand.position.x=THREE.MathUtils.damp(r.offhand.position.x,r.blocking?-.12:-.53,12,dt)}
+  r.ring.material.opacity=Math.max(.16,.28+Math.sin(elapsed*2+r.phase)*.1);
+ }
+}
+function handleNet(msg){
+ if(!msg||!msg.t)return;
+ if(msg.t==='welcome'){
+  net.id=msg.id||net.id;net.mode='online';net.active=true;(msg.peers||[]).forEach(upsertRemote);if(msg.boss)applyBossState(msg.boss);updateRoomStatus();
+ }else if(msg.t==='boss-state'){
+  applyBossState(msg);
+ }else if(msg.t==='boss-hit'){
+  if(msg.id!==net.id){boss.hp=Math.max(0,boss.hp-(Number(msg.damage)||0));boss.hitters.add(msg.id);boss.hit=.25;setTimeout(()=>{if(boss.hp<=0&&!boss.deadHandled&&net.mode!=='online')finishBoss([...boss.hitters])},0)}
+ }else if(msg.t==='boss-dead'){
+  finishBoss(msg.hitters||[]);
+ }else if(msg.t==='boss-respawn'){
+  respawnBoss();
+ }else if(msg.t==='full'){
+  net.mode='solo';updateRoomStatus();addChat('','That room is full. Choose another room code.','sys');
+ }else if(msg.t==='peer-join'){
+  upsertRemote(msg.peer);addChat('',`${msg.peer?.name||'A wanderer'} entered the room`,'sys');updateRoomStatus();
+ }else if(msg.t==='peer-leave'){
+  removeRemote(msg.id);addChat('',`${msg.name||'A wanderer'} left the room`,'sys');updateRoomStatus();
+ }else if(msg.t==='state'){
+  upsertRemote(msg.peer);
+ }else if(msg.t==='join'){
+  if(msg.id===net.id)return;upsertRemote(msg);addChat('',`${msg.name||'A wanderer'} entered the room`,'sys');
+  sendNet({t:'state',id:net.id,name:net.name,cls:classId,x:hero.position.x,y:hero.position.y,z:hero.position.z,ry:hero.rotation.y,hp,blocking});
+  updateRoomStatus();
+ }else if(msg.t==='leave'){
+  removeRemote(msg.id);addChat('',`${msg.name||'A wanderer'} left the room`,'sys');updateRoomStatus();
+ }else if(msg.t==='chat'){
+  if(msg.id!==net.id)addChat(msg.name||'WANDERER',msg.text||'');
+ }else if(msg.t==='action'){
+  remoteAction(msg.id,msg.action);
+ }
+}
+function startRelay(){
+ if(net.bc)return;
+ try{
+  net.bc=new BroadcastChannel('ashenveil-room-'+net.room);net.bc.onmessage=e=>handleNet(e.data);net.mode='relay';net.active=true;
+  net.bc.postMessage({t:'join',id:net.id,name:net.name,cls:classId});
+  addChat('','Local relay active — open another tab to share this room.','sys');
+ }catch{net.mode='solo';net.active=false}
+ updateRoomStatus();
+}
+function connectNet(){
+ net.room=(document.querySelector('#roomCode')?.value||'GLOAMING').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12)||'GLOAMING';
+ net.name=(document.querySelector('#playerName')?.value||'WANDERER').replace(/[^\w \-]/g,'').trim().slice(0,14)||'WANDERER';
+ net.mode='connecting';updateRoomStatus();
+ try{
+  const proto=location.protocol==='https:'?'wss':'ws';
+  const ws=new WebSocket(`${proto}://${location.host}/ws`);net.ws=ws;
+  const timer=setTimeout(()=>{if(ws.readyState===0)ws.close()},3200);
+  ws.onopen=()=>{clearTimeout(timer);net.active=true;ws.send(JSON.stringify({t:'join',room:net.room,name:net.name,cls:classId}));updateRoomStatus()};
+  ws.onmessage=e=>{try{handleNet(JSON.parse(e.data))}catch{}};
+  ws.onerror=()=>{};
+  ws.onclose=()=>{clearTimeout(timer);if(net.ws===ws)net.ws=null;if(!net.bc){net.mode='relay';startRelay()}updateRoomStatus()};
+ }catch{net.mode='relay';startRelay()}
+ updateRoomStatus();
+}
+function sendState(){
+ if(!net.active)return;
+ sendNet({t:'state',id:net.id,name:net.name,cls:classId,x:hero.position.x,y:hero.position.y,z:hero.position.z,ry:hero.rotation.y,hp,blocking});
+}
+function sendChat(text){
+ text=String(text||'').replace(/\s+/g,' ').trim().slice(0,80);if(!text)return;
+ addChat(net.name,text);sendNet({t:'chat',id:net.id,name:net.name,text});
+}
+window.addEventListener('beforeunload',()=>{
+ if(net.ws&&net.ws.readyState===1){try{net.ws.send(JSON.stringify({t:'leave'}))}catch{}}
+ if(net.bc){try{net.bc.postMessage({t:'leave',id:net.id,name:net.name})}catch{}}
+});
 const keys={},move={x:0,y:0};let yaw=0,pitch=.12,camDist=8.6,started=false,hp=100,stamina=100,xp=12,level=1,attackTimer=0,attackKind='',dodgeTimer=0,jumpY=0,jumpV=0,hitFlash=0,enemyCount=enemies.length,elapsed=0;
-const hint=document.querySelector('#hint'),toast=document.querySelector('#toast');let hintTimer=0,toastTimer=0;function say(text,seconds=2.3){toast.textContent=text;toast.classList.add('show');toastTimer=seconds}function setHint(text){hint.textContent=text;hint.classList.add('show');hintTimer=2.4}
+const hint=document.querySelector('#hint'),toast=document.querySelector('#toast'),promptEl=document.querySelector('#prompt');let hintTimer=0,toastTimer=0;function say(text,seconds=2.3){toast.textContent=text;toast.classList.add('show');toastTimer=seconds}function setHint(text){hint.textContent=text;hint.classList.add('show');hintTimer=2.4}
 const hpFill=document.querySelector('#hpfill'),stFill=document.querySelector('#stfill'),xpFill=document.querySelector('#xpfill'),hpText=document.querySelector('#hptext'),stText=document.querySelector('#sttext');
-function doAction(kind){if(!started)return;if(kind==='jump'){if(jumpY<.05&&stamina>=8){jumpV=6.2;stamina-=8}return}if(kind==='dodge'){if(dodgeTimer<=0&&stamina>=22){dodgeTimer=.62;stamina-=22;return}return}if(attackTimer>0)return;const cost=kind==='heavy'?32:15;if(stamina<cost){setHint('Too winded — recover your stamina');return}stamina-=cost;attackKind=kind;attackTimer=kind==='heavy'?.8:.48;body.userData.swing=attackTimer;let hit=false;for(const e of enemies){const u=e.userData;if(u.dead)continue;const dx=e.position.x-hero.position.x,dz=e.position.z-hero.position.z,dist=Math.hypot(dx,dz),fwdX=Math.sin(hero.rotation.y),fwdZ=-Math.cos(hero.rotation.y),dot=(dx*fwdX+dz*fwdZ)/(dist||1);if(dist<(kind==='heavy'?3.25:2.55)&&dot>-.15){u.hp-=kind==='heavy'?49:28;u.hit=.3;hit=true;const push=kind==='heavy'?1.3:.55;e.position.x+=fwdX*push;e.position.z+=fwdZ*push;if(u.hp<=0){u.dead=true;enemyCount--;xp+=20;if(xp>=100){xp-=100;level++;hp=Math.min(100,hp+25);say('A SOUL REMEMBERED · LEVEL '+level,3)}else say('WRAITH VANQUISHED');}else say(kind==='heavy'?'HEAVY STRIKE':'HIT');}}
-if(!hit){body.userData.swing=attackTimer;say(kind==='heavy'?'A mighty swing':'Steel cuts the dusk',1.1)}}
-const actions=document.querySelectorAll('.action');actions.forEach(el=>{el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('pressed');doAction(el.dataset.action)});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>el.classList.remove('pressed')))});
+// gold, gear, shops and the shared boss reward pipeline
+let goldAmt=150,shopOpen=false,activeShop='smith',nearMerchant=null;
+const inventory=[],ownedItems=new Set();
+const RARITY={Common:{hex:0xcfc9b8},Rare:{hex:0x5b9cff},Epic:{hex:0xb06cff},Legendary:{hex:0xffa53a}};
+const blacksmithStock=[
+ {id:'iron-greatsword',name:'Ironbound Greatsword',slot:'weapon',rarity:'Common',price:40,atk:6,tint:0xd8d2c0,glow:0},
+ {id:'oakheart-mail',name:'Oakheart Mail',slot:'armor',rarity:'Common',price:40,def:4,tint:0x736a5d,glow:0},
+ {id:'moonsteel-blade',name:'Moonsteel Edge',slot:'weapon',rarity:'Rare',price:110,atk:14,tint:0x8fc2ff,glow:0x4d8dff},
+ {id:'warden-plate',name:'Warden Plate',slot:'armor',rarity:'Rare',price:110,def:9,tint:0x4f6a8e,glow:0x4d8dff},
+ {id:'duskfang-relic',name:'Duskfang Relic',slot:'weapon',rarity:'Epic',price:280,atk:26,tint:0xc58cff,glow:0x8a3cff},
+ {id:'gloamweave',name:'Gloamweave Shroud',slot:'armor',rarity:'Epic',price:280,def:16,tint:0x5a2c6e,glow:0xa44dff},
+ {id:'crownsbane',name:"Crown's Bane",slot:'weapon',rarity:'Legendary',price:620,atk:44,tint:0xffc25e,glow:0xff6a1f},
+ {id:'aegis-of-ash',name:'Aegis of Ash',slot:'armor',rarity:'Legendary',price:620,def:26,tint:0x6b2630,glow:0xff4a24}
+];
+const potionStock=[
+ {id:'health-potion',name:'Crimson Draught',desc:'Restore 55 vitality immediately.',price:25,apply(){hp=Math.min(100,hp+55)}},
+ {id:'stamina-tonic',name:'Wayfarer Tonic',desc:'Restore 70 stamina immediately.',price:20,apply(){stamina=Math.min(100,stamina+70)}},
+ {id:'gloam-elixir',name:'Gloam Elixir',desc:'Restore full vitality and stamina.',price:65,apply(){hp=100;stamina=100}}
+];
+function updateGoldHud(){const a=document.querySelector('#goldText'),b=document.querySelector('#shopGold');if(a)a.textContent=goldAmt;if(b)b.textContent=goldAmt;if(shopOpen)renderShop()}
+function addXp(amount){xp+=amount;while(xp>=100){xp-=100;level++;hp=Math.min(100,hp+25);stamina=Math.min(100,stamina+20)}}
+function addItemToInventory(item){if(!item)return;if(!ownedItems.has(item.id)){ownedItems.add(item.id);inventory.push(item)}return item}
+function rollBossDrop(){
+ const r=Math.random(),rarity=r<.12?'Rare':r<.62?'Epic':'Legendary',slot=Math.random()<.5?'weapon':'armor';
+ const names={weapon:{Rare:'Bonemoon Fang',Epic:'Hollow Crown Edge',Legendary:'Dreadstar Reaver'},armor:{Rare:'Boneguard Harness',Epic:'Wraithhide Mantle',Legendary:'Crown of Cinders'}};
+ const base=blacksmithStock.find(i=>i.slot===slot&&i.rarity===rarity);
+ const item={id:`drop-${rarity}-${slot}-${Math.random().toString(36).slice(2,7)}`,name:names[slot][rarity],slot,rarity,price:0,tint:base?base.tint:RARITY[rarity].hex,glow:base?.glow||RARITY[rarity].hex};
+ if(slot==='weapon')item.atk={Rare:18,Epic:32,Legendary:52}[rarity];else item.def={Rare:12,Epic:20,Legendary:32}[rarity];
+ return item;
+}
+function spawnLootBurst(x,z,color=0xffc25e){
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.4,.75,24),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;ring.position.set(x,.1,z);scene.add(ring);
+ let life=.7;const fade=()=>{life-=.04;ring.scale.setScalar(1+(0.7-life)*2.2);ring.material.opacity=Math.max(0,life/.7*.85);if(life>0)requestAnimationFrame(fade);else{scene.remove(ring);ring.geometry.dispose();ring.material.dispose()}};fade();
+}
+function equipItem(item,silent=false){
+ if(!item)return;equipment[item.slot]=item;buildHero(classId);updateGoldHud();
+ if(!silent){addChat('',`Equipped ${item.rarity} ${item.name}.`,'sys');say(`EQUIPPED · ${item.name.toUpperCase()}`,2.0)}
+ if(shopOpen)renderShop();
+}
+function buyItem(item){
+ if(ownedItems.has(item.id)){equipItem(item);return}
+ if(goldAmt<item.price){setHint('Not enough gold');say('NOT ENOUGH GOLD',1.1);return}
+ goldAmt-=item.price;addItemToInventory(item);updateGoldHud();equipItem(item,true);addChat('',`Bought and equipped ${item.rarity} ${item.name}.`,'sys');say(`PURCHASED · ${item.name.toUpperCase()}`,2.1);if(shopOpen)renderShop();
+}
+function buyPotion(p){
+ if(goldAmt<p.price){setHint('Not enough gold');say('NOT ENOUGH GOLD',1.1);return}
+ goldAmt-=p.price;p.apply();updateGoldHud();addChat('',`Bought ${p.name}.`,'sys');say(`${p.name.toUpperCase()} · ${p.id==='health-potion'?'+55 VITALITY':p.id==='stamina-tonic'?'+70 STAMINA':'FULLY RESTORED'}`,1.9);if(shopOpen)renderShop();
+}
+function makeShopRow(item,ownedRow=false){
+ const row=document.createElement('div');row.className=`shop-item rarity-${item.rarity.toLowerCase()}`;
+ const info=document.createElement('div'),name=document.createElement('div');name.className='name';
+ const tag=document.createElement('span');tag.className=`rarity-${item.rarity.toLowerCase()}`;tag.textContent=item.rarity.toUpperCase();name.append(tag,document.createTextNode(' · '+item.name));
+ const meta=document.createElement('div');meta.className='meta';meta.textContent=`${item.slot==='weapon'?`Weapon · +${item.atk} attack`:`Armor · +${item.def} defense`}${item.price?` · ${item.price} gold`:ownedRow?' · Boss drop':''}`;
+ info.append(name,meta);row.appendChild(info);
+ const btn=document.createElement('button');btn.type='button';
+ const owned=ownedItems.has(item.id),equipped=equipment[item.slot]?.id===item.id;
+ btn.textContent=equipped?'EQUIPPED':owned?'EQUIP':`BUY ${item.price}G`;btn.disabled=equipped||(!owned&&goldAmt<item.price);
+ btn.addEventListener('click',()=>{if(ownedItems.has(item.id))equipItem(item);else buyItem(item)});
+ row.appendChild(btn);return row;
+}
+function renderShop(){
+ if(!shopOpen)return;const list=document.querySelector('#shopList');if(!list)return;list.innerHTML='';
+ document.querySelector('#shopGold').textContent=goldAmt;
+ document.querySelectorAll('#shopTabs button').forEach(b=>b.classList.toggle('active',b.dataset.shop===activeShop));
+ const kind=document.querySelector('#shopKind'),title=document.querySelector('#shopTitle');
+ if(activeShop==='smith'){
+  kind.textContent='GREYHOLLOW BLACKSMITH';title.textContent='The Ember Forge';
+  for(const item of blacksmithStock)list.appendChild(makeShopRow(item));
+  if(inventory.length){const h=document.createElement('div');h.className='shop-empty';h.textContent='— YOUR BOSS DROPS —';list.appendChild(h);for(const item of inventory)list.appendChild(makeShopRow(item,true))}
+ }else{
+  kind.textContent="YSOLDE'S TONICS";title.textContent='Potion Merchant';
+  for(const p of potionStock){
+   const row=document.createElement('div');row.className='shop-item';
+   const info=document.createElement('div'),name=document.createElement('div');name.className='name';name.textContent=p.name;const meta=document.createElement('div');meta.className='meta';meta.textContent=`${p.desc} · ${p.price} gold`;info.append(name,meta);row.appendChild(info);
+   const btn=document.createElement('button');btn.type='button';btn.textContent=`BUY ${p.price}G`;btn.disabled=goldAmt<p.price;btn.addEventListener('click',()=>buyPotion(p));row.appendChild(btn);list.appendChild(row);
+  }
+ }
+}
+function openShop(kind){if(!started)return;activeShop=kind==='potions'?'potions':'smith';shopOpen=true;document.querySelector('#shop').classList.add('open');document.querySelector('#prompt').classList.remove('show','interactive');renderShop()}
+function closeShop(){shopOpen=false;document.querySelector('#shop').classList.remove('open')}
+// shared boss state, rewards and respawn
+function showBossReward(text){addChat('',text,'sys');say(text,3.2)}
+function grantBossRewards(){
+ const gainXp=150,gainGold=120+Math.floor(Math.random()*61);addXp(gainXp);goldAmt+=gainGold;
+ const item=rollBossDrop();addItemToInventory(item);if(!equipment[item.slot])equipItem(item,true);
+ updateGoldHud();spawnLootBurst(hero.position.x,hero.position.z,RARITY[item.rarity].hex);
+ showBossReward(`HOLLOW CROWN REWARD · +${gainXp} XP · +${gainGold} GOLD · ${item.rarity.toUpperCase()} ${item.name}`.toUpperCase());
+}
+function finishBoss(hitters){
+ if(!boss||boss.deadHandled)return;boss.deadHandled=true;boss.alive=false;boss.hp=0;boss.respawnAt=performance.now()+45000;if(boss.rune)boss.rune.material.opacity=0;
+ if(Array.isArray(hitters))hitters.forEach(id=>boss.hitters.add(id));
+ const eligible=Array.isArray(hitters)?hitters.includes(net.id):(boss.hitByMe||boss.hitters.has(net.id));
+ if(eligible&&!boss.rewarded){boss.rewarded=true;grantBossRewards()}else{addChat('','The Hollow Crown has fallen. Only those who struck it claim its spoils.','sys')}
+ say('THE HOLLOW CROWN FALLS',2.3);
+}
+function respawnBoss(){
+ if(!boss)return;boss.alive=true;boss.hp=boss.max;boss.deadHandled=false;boss.rewarded=false;boss.hitByMe=false;boss.hitters.clear();boss.attack=0;boss.strike=false;boss.hitDone=false;boss.respawnAt=0;
+ boss.group.rotation.set(0,0,0);boss.group.position.set(boss.homeX,boss.baseY,boss.homeZ);boss.group.scale.setScalar(boss.baseScale);if(boss.rune)boss.rune.material.opacity=.6;say('THE HOLLOW CROWN RISES AGAIN',2.2);
+}
+function applyBossState(s){
+ if(!boss||!s)return;if(Number.isFinite(s.max))boss.max=s.max;
+ if(s.alive===true){if(boss.deadHandled||!boss.alive)respawnBoss();}
+ else if(s.alive===false){if(!boss.deadHandled){boss.deadHandled=true;boss.alive=false;boss.hp=0;boss.respawnAt=performance.now()+45000;boss.strike=false}}
+ if(Number.isFinite(s.hp))boss.hp=boss.alive?s.hp:0;if(!boss.alive)boss.hp=0;
+}
+function bossHit(amount){
+ if(!boss||!boss.alive||!started||shopOpen||net.mode==='connecting')return false;
+ const dmg=Math.max(1,Math.round(amount));
+ boss.hitByMe=true;boss.hit=.28;boss.hitters.add(net.id);boss.hp=Math.max(0,boss.hp-dmg);
+ sendNet({t:'boss-hit',id:net.id,damage:dmg});
+ if(boss.hp<=0&&net.mode!=='online')finishBoss([...boss.hitters]);
+ return true;
+}
+function nearestMerchantTo(x,z){let best=null,bd=3.5;for(const m of merchants){const d=Math.hypot(m.x-x,m.z-z);if(d<bd){bd=d;best=m}}return best}
+let blocking=false,skillCooldown=0,shadowTimer=0,drainTimer=0,attackDuration=.48;
+const drainRing=new THREE.Mesh(new THREE.RingGeometry(1,7.2,48),new THREE.MeshBasicMaterial({color:0xff4d6d,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+drainRing.rotation.x=-Math.PI/2;drainRing.position.y=.12;scene.add(drainRing);
+function hurtEnemy(e,amount){
+ const u=e.userData;if(u.dead)return false;u.hp-=amount;u.hit=.3;
+ if(u.hp<=0){
+  u.dead=true;enemyCount--;const skel=u.type==='skeleton',gainXp=skel?12:20,gainGold=skel?6+Math.floor(Math.random()*10):(u.type==='raider'?5+Math.floor(Math.random()*6):3+Math.floor(Math.random()*5));
+  goldAmt+=gainGold;const oldLevel=level;addXp(gainXp);updateGoldHud();if(skel)spawnLootBurst(e.position.x,e.position.z,0x7dffd8);
+  if(level>oldLevel)say('A SOUL REMEMBERED · LEVEL '+level,2.6);else say(`${skel?'SKELETON SHATTERED':u.type==='raider'?'RAIDER FELLED':'WRAITH VANQUISHED'} · +${gainXp} XP · +${gainGold} GOLD`,2.0);
+ }
+ return true;
+}
+// damage helper applies armor defense and shield blocking to any source
+function tryHeroDamage(raw,message){
+ if(dodgeTimer>0||shadowTimer>0||jumpY>.3)return false;
+ const def=equipment.armor?.def||0,mit=1-Math.min(.62,def*.014);
+ if(blocking){hp=Math.max(0,hp-raw*mit*.18);stamina=Math.max(0,stamina-10);hitFlash=.12;setHint('BLOCKED · shield absorbs the blow');return true}
+ hp=Math.max(0,hp-raw*mit);hitFlash=.24;setHint(message);return true;
+}
+function setBlocking(on){
+ if(classId!=='knight')return;
+ if(on&&(!started||stamina<4))return;
+ blocking=!!on;
+ if(blocking){setHint('SHIELD RAISED · stamina drains',1.1);sendNet({t:'action',id:net.id,action:'skill'})}
+}
+function useSkill(){
+ if(!started||shopOpen)return;
+ if(classId==='knight'){setBlocking(true);return}
+ if(skillCooldown>0)return;
+ if(classId==='stalker'){
+  if(stamina<24){setHint('Too winded for a shadow dash');return}
+  stamina-=24;shadowTimer=.46;skillCooldown=1;sendNet({t:'action',id:net.id,action:'skill'});say('SHADOW DASH',.8);return;
+ }
+ if(classId==='warlock'){
+  if(stamina<32){setHint('The blood price is too high');return}
+  stamina-=32;skillCooldown=2.6;let healed=0,hit=false;
+  for(const e of enemies){const u=e.userData;if(u.dead)continue;const dist=Math.hypot(e.position.x-hero.position.x,e.position.z-hero.position.z);if(dist<8.5&&hurtEnemy(e,24)){healed+=8;hit=true}}
+  if(boss.alive&&Math.hypot(hero.position.x-boss.group.position.x,hero.position.z-boss.group.position.z)<9.5&&bossHit(20+(equipment.weapon?.atk||0))){healed+=8;hit=true}
+  hp=Math.min(100,hp+healed);drainTimer=.85;drainRing.position.copy(hero.position);drainRing.position.y=.12;drainRing.material.opacity=.9;
+  sendNet({t:'action',id:net.id,action:'skill'});say(hit?`LIFE DRAIN · +${healed} VITALITY`:'THE BLOOD FINDS NOTHING',1.6);
+ }
+}
+function doAction(kind){
+ if(!started||shopOpen)return;
+ if(kind==='jump'){if(jumpY<.05&&stamina>=8){jumpV=6.2;stamina-=8;sendNet({t:'action',id:net.id,action:'jump'})}return}
+ if(kind==='dodge'){if(dodgeTimer<=0&&!blocking&&stamina>=22){dodgeTimer=.62;stamina-=22;sendNet({t:'action',id:net.id,action:'dodge'})}return}
+ if(kind==='skill'){useSkill();return}
+ if(attackTimer>0)return;
+ const def=classDefs[classId],cost=kind==='heavy'?32:15,bonus=equipment.weapon?.atk||0;
+ if(stamina<cost){setHint('Too winded — recover your stamina');return}
+ stamina-=cost;attackKind=kind;attackDuration=kind==='heavy'?(classId==='stalker'?.62:.8):(classId==='stalker'?.36:.48);attackTimer=attackDuration;
+ let hit=false;
+ for(const e of enemies){const u=e.userData;if(u.dead)continue;const dx=e.position.x-hero.position.x,dz=e.position.z-hero.position.z,dist=Math.hypot(dx,dz),fwdX=Math.sin(hero.rotation.y),fwdZ=-Math.cos(hero.rotation.y),dot=(dx*fwdX+dz*fwdZ)/(dist||1);if(dist<(kind==='heavy'?def.hrange:def.range)&&dot>-.15){hurtEnemy(e,(kind==='heavy'?def.heavy:def.atk)+bonus);hit=true;const push=kind==='heavy'?1.3:.55;e.position.x+=fwdX*push;e.position.z+=fwdZ*push;if(!e.userData.dead)say(kind==='heavy'?'HEAVY STRIKE':'HIT')}}
+ if(boss.alive){const dx=boss.group.position.x-hero.position.x,dz=boss.group.position.z-hero.position.z,dist=Math.hypot(dx,dz),fwdX=Math.sin(hero.rotation.y),fwdZ=-Math.cos(hero.rotation.y),dot=(dx*fwdX+dz*fwdZ)/(dist||1);if(dist<(kind==='heavy'?def.hrange+2.6:def.range+2.6)&&dot>-.25){bossHit((kind==='heavy'?def.heavy:def.atk)+bonus);hit=true;say(kind==='heavy'?'HEAVY STRIKE · THE HOLLOW CROWN':'STEEL BITES THE DEMON',1.1)}}
+ if(!hit)say(kind==='heavy'?'A mighty swing':'Steel cuts the dusk',1.1);
+ sendNet({t:'action',id:net.id,action:kind});
+}
+const actions=document.querySelectorAll('.action');actions.forEach(el=>{el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('pressed');const kind=el.dataset.action;if(kind==='skill'){if(classId==='knight'){el.dataset.held='1';setBlocking(true)}else useSkill()}else doAction(kind)});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>{el.classList.remove('pressed');if(el.dataset.action==='skill'&&classId==='knight'){delete el.dataset.held;setBlocking(false)}}))});
 const stick=document.querySelector('#stick'),knob=document.querySelector('#knob');let stickId=null,stickRect;stick.addEventListener('pointerdown',e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);stickRect=stick.getBoundingClientRect();updateStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});function updateStick(e){const r=stickRect||stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.36,d=Math.hypot(dx,dy),scale=d>max?max/d:1;move.x=dx*scale/max;move.y=dy*scale/max;knob.style.transform=`translate(${move.x*max}px,${move.y*max}px)`}function endStick(e){if(e.pointerId===stickId){stickId=null;move.x=move.y=0;knob.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
 let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch+dy*.002,-.1,.42)});function endLook(e){if(e.pointerId===lookId)lookId=null}renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
-window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')doAction('jump');if(e.code==='ShiftLeft'||e.code==='ShiftRight')doAction('dodge');if(e.code==='KeyJ')doAction('attack');if(e.code==='KeyK')doAction('heavy')});window.addEventListener('keyup',e=>keys[e.code]=false);
-document.querySelector('#begin').addEventListener('click',()=>{started=true;document.querySelector('#intro').classList.add('hide');say('THE ROAD REMEMBERS',2.4);setHint('WASD to move · J to strike · K for heavy combo')});
-const mini=document.querySelector('#minimap'),ctx=mini.getContext('2d');function drawMap(){const w=mini.width,h=mini.height,cx=w/2,cy=h/2,r=82,scale=2.45;ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();ctx.fillStyle='#18221f';ctx.fillRect(0,0,w,h);ctx.fillStyle='#333331';ctx.fillRect(cx-10,0,20,h);ctx.strokeStyle='#88806c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(cx+hero.position.x*scale,0);ctx.lineTo(cx+hero.position.x*scale,h);ctx.stroke();ctx.fillStyle='#445648';for(const t of treeData){const x=cx+(t.x-hero.position.x)*scale,y=cy+(t.z-hero.position.z)*scale;if(x>0&&x<w&&y>0&&y<h){ctx.beginPath();ctx.arc(x,y,t.glowing?2.5:2,0,Math.PI*2);ctx.fillStyle=t.glowing?'#387c69':'#32463c';ctx.fill()}}ctx.fillStyle='#b8a274';ctx.fillRect(cx-15,cy+(-82-hero.position.z)*scale-3,30,6);ctx.strokeStyle='#8c826c';ctx.lineWidth=2;ctx.strokeRect(cx-15,cy+(-82-hero.position.z)*scale-3,30,6);for(const e of enemies){if(e.userData.dead)continue;const x=cx+(e.position.x-hero.position.x)*scale,y=cy+(e.position.z-hero.position.z)*scale;ctx.fillStyle='#e96661';ctx.beginPath();ctx.arc(x,y,3.7,0,Math.PI*2);ctx.fill()}ctx.translate(cx,cy);ctx.rotate(hero.rotation.y);ctx.fillStyle='#f0d894';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore()}
-function updateHUD(dt){hpFill.style.width=Math.max(0,hp)+'%';stFill.style.width=stamina+'%';xpFill.style.width=xp+'%';hpText.textContent=`${Math.ceil(hp)} / 100`;stText.textContent=`${Math.ceil(stamina)} / 100`;document.querySelector('#level').textContent=`WAYFARER · LEVEL ${level}`;let zone='GREYHOLLOW';if(hero.position.z<-26)zone='THE GLOAMING WOOD';if(hero.position.z<-72)zone='BELLKEEP RISE';document.querySelector('#zone').textContent=zone;const q=document.querySelector('.quest h2'),p=document.querySelector('.quest p');if(hero.position.z<-72){q.textContent=enemyCount?'The bell waits in silence':'The bell is yours';p.innerHTML=enemyCount?'Break the guardians at the ruined keep.':'The old road falls quiet. You survived the gloaming.'}else if(hero.position.z<-25){q.textContent='Through the Gloaming Wood';p.innerHTML='Follow the old road to the bell tower.<br>Its keepers have not forgotten you.'}if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0)hint.classList.remove('show')}if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.classList.remove('show')}}
+window.addEventListener('keydown',e=>{
+ const typing=document.activeElement?.tagName==='INPUT'||document.activeElement?.tagName==='TEXTAREA';
+ if(e.code==='Enter'&&started&&!typing&&!shopOpen){e.preventDefault();document.querySelector('#chatInput')?.focus();return}
+ if(e.code==='Escape'&&typing){document.activeElement.blur();return}
+ if(e.code==='Escape'&&shopOpen){closeShop();return}
+ if(e.code==='KeyE'&&started&&!typing){if(shopOpen)closeShop();else if(nearMerchant)openShop(nearMerchant.kind);return}
+ if(typing||shopOpen)return;
+ keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.repeat)return;
+ if(e.code==='Space')doAction('jump');if(e.code==='ShiftLeft'||e.code==='ShiftRight')doAction('dodge');
+ if(e.code==='KeyJ')doAction('attack');if(e.code==='KeyK')doAction('heavy');
+ if(e.code==='KeyQ'){if(classId==='knight')setBlocking(true);else useSkill()}
+});
+window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyQ'&&classId==='knight')setBlocking(false)});
+document.querySelectorAll('.class-card').forEach(card=>card.addEventListener('click',()=>{
+ selectedClass=card.dataset.class;
+ document.querySelectorAll('.class-card').forEach(c=>c.classList.toggle('selected',c===card));
+ buildHero(selectedClass);
+ const label=document.querySelector('#skillLabel');if(label)label.textContent=classDefs[classId].skill;
+}));
+document.querySelectorAll('[data-chat]').forEach(b=>b.addEventListener('click',()=>sendChat(b.dataset.chat)));
+document.querySelector('#chatForm').addEventListener('submit',e=>{
+ e.preventDefault();const input=document.querySelector('#chatInput');if(!input)return;sendChat(input.value);input.value='';
+});
+document.querySelectorAll('#shopTabs button').forEach(b=>b.addEventListener('click',()=>{activeShop=b.dataset.shop;renderShop()}));
+document.querySelector('#shopClose').addEventListener('click',closeShop);
+document.querySelector('#shop').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeShop()});
+document.querySelector('#prompt').addEventListener('click',()=>{if(started&&nearMerchant&&!shopOpen)openShop(nearMerchant.kind)});
+document.querySelector('#begin').addEventListener('click',()=>{
+ if(started)return;
+ const nameInput=document.querySelector('#playerName'),roomInput=document.querySelector('#roomCode');
+ net.name=(nameInput?.value||'WANDERER').replace(/[^\w \-]/g,'').trim().slice(0,14)||'WANDERER';
+ net.room=(roomInput?.value||'GLOAMING').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12)||'GLOAMING';
+ try{localStorage.setItem('ashenveil-name',net.name);localStorage.setItem('ashenveil-room',net.room);localStorage.setItem('ashenveil-class',selectedClass)}catch{}
+ buildHero(selectedClass);
+ const hash=[...net.name].reduce((a,c)=>a+c.charCodeAt(0),0);
+ hero.position.set(((hash%5)-2)*1.15,0,8+(((hash%3)-1)*1.05));
+ started=true;document.querySelector('#intro').classList.add('hide');document.querySelector('#chatPanel').classList.add('live');
+ say('THE ROAD REMEMBERS',2.4);setHint('WASD move · J strike · K heavy · Q class skill · Enter chat');
+ addChat('',`You enter ${net.room} as a ${classDefs[classId].label}.`,'sys');connectNet();
+});
+try{
+ const savedName=localStorage.getItem('ashenveil-name'),savedRoom=localStorage.getItem('ashenveil-room'),savedClass=localStorage.getItem('ashenveil-class');
+ if(savedName)document.querySelector('#playerName').value=savedName;
+ if(savedRoom)document.querySelector('#roomCode').value=savedRoom;
+ if(savedClass&&classDefs[savedClass]){selectedClass=savedClass;document.querySelectorAll('.class-card').forEach(c=>c.classList.toggle('selected',c.dataset.class===savedClass));buildHero(savedClass)}
+}catch{}
+document.querySelector('#skillLabel').textContent=classDefs[classId].skill;
+updateRoomStatus();
+const mini=document.querySelector('#minimap'),ctx=mini.getContext('2d');function drawMap(){const w=mini.width,h=mini.height,cx=w/2,cy=h/2,r=82,scale=2.45;ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();ctx.fillStyle='#18221f';ctx.fillRect(0,0,w,h);ctx.fillStyle='#333331';ctx.fillRect(cx-10,0,20,h);ctx.strokeStyle='#88806c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(cx+hero.position.x*scale,0);ctx.lineTo(cx+hero.position.x*scale,h);ctx.stroke();ctx.fillStyle='#445648';for(const t of treeData){const x=cx+(t.x-hero.position.x)*scale,y=cy+(t.z-hero.position.z)*scale;if(x>0&&x<w&&y>0&&y<h){ctx.beginPath();ctx.arc(x,y,t.glowing?2.5:2,0,Math.PI*2);ctx.fillStyle=t.glowing?'#387c69':'#32463c';ctx.fill()}}ctx.fillStyle='#b8a274';ctx.fillRect(cx-15,cy+(-82-hero.position.z)*scale-3,30,6);ctx.strokeStyle='#8c826c';ctx.lineWidth=2;ctx.strokeRect(cx-15,cy+(-82-hero.position.z)*scale-3,30,6);
+for(const m of merchants){const mx=cx+(m.x-hero.position.x)*scale,my=cy+(m.z-hero.position.z)*scale;ctx.fillStyle=m.kind==='smith'?'#ffb066':'#7fe0c0';ctx.beginPath();ctx.arc(mx,my,3.4,0,Math.PI*2);ctx.fill()}
+if(boss&&boss.alive){const bx=cx+(boss.group.position.x-hero.position.x)*scale,by=cy+(boss.group.position.z-hero.position.z)*scale;ctx.fillStyle='#ff3b30';ctx.beginPath();ctx.arc(bx,by,5.4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd36a';ctx.lineWidth=1.2;ctx.stroke()}
+for(const e of enemies){if(e.userData.dead)continue;const x=cx+(e.position.x-hero.position.x)*scale,y=cy+(e.position.z-hero.position.z)*scale;ctx.fillStyle='#e96661';ctx.beginPath();ctx.arc(x,y,3.7,0,Math.PI*2);ctx.fill()}ctx.translate(cx,cy);ctx.rotate(hero.rotation.y);ctx.fillStyle='#f0d894';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore()}
+function updateBossHud(){const bar=document.querySelector('#bossbar'),fill=document.querySelector('#bossFill'),hpT=document.querySelector('#bossHpText'),stT=document.querySelector('#bossState');if(!bar||!boss)return;const inRuins=hero.position.z<-60,show=started&&(inRuins||(boss.alive&&boss.hp<boss.max&&hero.position.z<-34));bar.classList.toggle('show',show);fill.style.width=Math.max(0,boss.hp/boss.max*100)+'%';hpT.textContent=boss.alive?`${Math.ceil(boss.hp)} / ${boss.max}`:'SLAIN';stT.textContent=boss.alive?(boss.hp<boss.max?'ENGAGED · HIT TO CLAIM REWARD':'DORMANT · STRIKE TO BEGIN'):`REFORMING · ${Math.max(0,Math.ceil((boss.respawnAt-performance.now())/1000))}S`}
+function updateHUD(dt){hpFill.style.width=Math.max(0,hp)+'%';stFill.style.width=stamina+'%';xpFill.style.width=xp+'%';hpText.textContent=`${Math.ceil(hp)} / 100`;stText.textContent=`${Math.ceil(stamina)} / 100`;document.querySelector('#level').textContent=`${classDefs[classId].short} · LEVEL ${level}`;let zone='GREYHOLLOW';if(hero.position.z<-26)zone='THE GLOAMING WOOD';if(hero.position.z<-72)zone='BELLKEEP RISE';document.querySelector('#zone').textContent=zone;const q=document.querySelector('.quest h2'),p=document.querySelector('.quest p');if(hero.position.z<-72){q.textContent=boss.alive?'Slay the Hollow Crown':'The Hollow Crown has fallen';p.innerHTML=boss.alive?'Slay the demon together.<br>All who strike it earn spoils.':'The bell tower falls quiet.<br>The demon will rise again.'}else if(hero.position.z<-25){q.textContent='Through the Gloaming Wood';p.innerHTML='Skeletons roam the blue boughs.<br>Follow the road to the demon.'}else{q.textContent='Follow the old road';p.innerHTML='Seek the bell tower above the wood.<br>Beware what stirs beneath the blue boughs.'}if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0)hint.classList.remove('show')}if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.classList.remove('show')}updateBossHud()}
 const clock=new THREE.Clock();function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
-if(started){let sx=move.x,forward=-move.y;if(keys.KeyA||keys.ArrowLeft)sx-=1;if(keys.KeyD||keys.ArrowRight)sx+=1;if(keys.KeyW||keys.ArrowUp)forward+=1;if(keys.KeyS||keys.ArrowDown)forward-=1;const len=Math.hypot(sx,forward);if(len>1){sx/=len;forward/=len}const dx=Math.cos(yaw)*sx+Math.sin(yaw)*forward,dz=Math.sin(yaw)*sx-Math.cos(yaw)*forward;const moving=len>.08;let speed=4.5;if(dodgeTimer>0){dodgeTimer-=dt;speed=10.5;hero.position.x+=dx*speed*dt;hero.position.z+=dz*speed*dt;body.rotation.x=Math.sin(elapsed*35)*.12}else if(moving){hero.position.x+=dx*speed*dt;hero.position.z+=dz*speed*dt;hero.rotation.y=Math.atan2(dx,-dz);body.rotation.x=Math.sin(elapsed*10)*.025;legL.rotation.x=Math.sin(elapsed*11)*.4;legR.rotation.x=-legL.rotation.x;armL.rotation.x=-legL.rotation.x*.5;armR.rotation.x=-legR.rotation.x*.5}else{legL.rotation.x=legR.rotation.x=0;body.rotation.x=0}hero.position.x=THREE.MathUtils.clamp(hero.position.x,-20,20);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-91,12);
-if(jumpY>0||jumpV>0){jumpV-=15*dt;jumpY+=jumpV*dt;if(jumpY<0){jumpY=0;jumpV=0}}hero.position.y=jumpY;
-if(attackTimer>0){attackTimer-=dt;const t=attackTimer/(attackKind==='heavy'?.8:.48);sword.rotation.x=-.15-Math.sin((1-t)*Math.PI)*1.8;sword.rotation.z=Math.sin((1-t)*Math.PI)*.8}else{sword.rotation.x=-.15;sword.rotation.z=0}
-if(stamina<100&&attackTimer<=0&&dodgeTimer<=0)stamina=Math.min(100,stamina+18*dt);
-for(const e of enemies){const u=e.userData;if(u.dead){e.position.y=Math.max(-1.3,e.position.y-dt*1.1);e.rotation.z+=dt*.8;continue}u.phase+=dt;const dxp=hero.position.x-e.position.x,dzp=hero.position.z-e.position.z,dist=Math.hypot(dxp,dzp);e.position.y=Math.sin(u.phase*2.2)*.12;u.hit=Math.max(0,u.hit-dt);if(u.hit>0){e.scale.setScalar(1+u.hit*.18);e.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissiveIntensity=3})}else{e.scale.setScalar(1);e.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissiveIntensity=1.3})}if(dist<15&&dist>1.45){e.position.x+=dxp/dist*dt*(u.type==='wraith'?1.25:.9);e.position.z+=dzp/dist*dt*(u.type==='wraith'?1.25:.9);e.rotation.y=Math.atan2(-dxp,dzp)}if(dist<2.1&&u.attack<=0){u.attack=1.35; if(dodgeTimer<=0&&jumpY<.3){hp=Math.max(0,hp-(u.type==='wraith'?9:12));hitFlash=.24;setHint('A guardian strikes you')}else say('EVADE',.7)}u.attack-=dt}
-if(hitFlash>0)hitFlash-=dt;if(hp<=0){hero.position.set(0,0,8);hp=100;stamina=100;enemies.forEach(e=>{if(e.userData.dead){e.userData.dead=false;e.userData.hp=e.userData.max;e.position.y=0;e.scale.setScalar(1)}});enemyCount=enemies.length;say('THE ASHES RETURN YOU TO GREYHOLLOW',3)}
-const targetX=hero.position.x-Math.sin(yaw)*camDist,targetZ=hero.position.z+Math.cos(yaw)*camDist;camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,5,dt);camera.position.y=THREE.MathUtils.damp(camera.position.y,hero.position.y+4.4+pitch*4,5,dt);camera.position.z=THREE.MathUtils.damp(camera.position.z,targetZ,5,dt);const lookX=hero.position.x+Math.sin(yaw)*2.1,lookZ=hero.position.z-Math.cos(yaw)*2.1;camera.lookAt(lookX,hero.position.y+1.25+pitch*2,lookZ);updateHUD(dt)}
+if(started){const def=classDefs[classId];let sx=move.x,forward=-move.y;if(shopOpen){sx=0;forward=0}if(keys.KeyA||keys.ArrowLeft)sx-=1;if(keys.KeyD||keys.ArrowRight)sx+=1;if(keys.KeyW||keys.ArrowUp)forward+=1;if(keys.KeyS||keys.ArrowDown)forward-=1;const len=Math.hypot(sx,forward);if(len>1){sx/=len;forward/=len}const dx=Math.cos(yaw)*sx+Math.sin(yaw)*forward,dz=Math.sin(yaw)*sx-Math.cos(yaw)*forward;const moving=len>.08;let speed=def.speed;
+if(blocking){speed=1.75;stamina=Math.max(0,stamina-7*dt);if(stamina<=0)blocking=false}
+if(shadowTimer>0){shadowTimer=Math.max(0,shadowTimer-dt);speed=17;hero.position.x+=dx*speed*dt;hero.position.z+=dz*speed*dt;body.rotation.x=Math.sin(elapsed*40)*.08}
+else if(dodgeTimer>0){dodgeTimer=Math.max(0,dodgeTimer-dt);speed=10.5;hero.position.x+=dx*speed*dt;hero.position.z+=dz*speed*dt;body.rotation.x=Math.sin(elapsed*35)*.12}
+else if(moving){hero.position.x+=dx*speed*dt;hero.position.z+=dz*speed*dt;hero.rotation.y=Math.atan2(dx,-dz);body.rotation.x=Math.sin(elapsed*10)*.025;legL.rotation.x=Math.sin(elapsed*11)*.4;legR.rotation.x=-legL.rotation.x;armL.rotation.x=-legL.rotation.x*.5;armR.rotation.x=-legR.rotation.x*.5}
+else{legL.rotation.x=legR.rotation.x=0;body.rotation.x=0}
+hero.position.x=THREE.MathUtils.clamp(hero.position.x,-20,20);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-91,12);
+if(jumpY>0||jumpV>0){jumpV-=15*dt;jumpY+=jumpV*dt;if(jumpY<0){jumpY=0;jumpV=0}}const groundY=hero.position.z<-69?.5:0;hero.position.y=groundY+jumpY;
+if(attackTimer>0){const t=attackTimer/attackDuration;attackTimer=Math.max(0,attackTimer-dt);const swing=Math.sin((1-t)*Math.PI);if(weaponGroup){weaponGroup.rotation.x=-.16-swing*(classId==='stalker'?1.2:1.8);weaponGroup.rotation.z=swing*(classId==='stalker'?.9:.55)}if(offhandGroup&&classId==='stalker'){offhandGroup.rotation.x=-.2-swing*1.2;offhandGroup.rotation.z=-swing*.8}}
+else{if(weaponGroup){weaponGroup.rotation.x=classId==='warlock'?-.12:-.16;weaponGroup.rotation.z=0}if(offhandGroup&&classId==='stalker'){offhandGroup.rotation.x=-.2;offhandGroup.rotation.z=0}}
+if(shieldGroup){const tx=blocking?-.08:-.53,tz=blocking?-.66:-.12;shieldGroup.position.x=THREE.MathUtils.damp(shieldGroup.position.x,tx,14,dt);shieldGroup.position.z=THREE.MathUtils.damp(shieldGroup.position.z,tz,14,dt);shieldGroup.rotation.y=THREE.MathUtils.damp(shieldGroup.rotation.y,blocking?0:.12,14,dt);shieldGroup.rotation.z=THREE.MathUtils.damp(shieldGroup.rotation.z,blocking?.08:0,14,dt)}
+if(stamina<100&&attackTimer<=0&&dodgeTimer<=0&&shadowTimer<=0&&!blocking)stamina=Math.min(100,stamina+18*dt);
+skillCooldown=Math.max(0,skillCooldown-dt);
+if(drainTimer>0){drainTimer=Math.max(0,drainTimer-dt);drainRing.position.copy(hero.position);drainRing.position.y=.12;drainRing.material.opacity=drainTimer/.85*.9;drainRing.scale.setScalar(1+(0.85-drainTimer)*.45)}else drainRing.material.opacity=Math.max(0,drainRing.material.opacity-dt*1.2);
+if(classAura){classAura.rotation.z+=dt*.35;classAura.material.opacity=.3+.13*Math.sin(elapsed*3)+(shadowTimer>0?.32:0)+(blocking?.12:0)}
+if(staffOrb?.material)staffOrb.material.emissiveIntensity=2.2+.6*Math.sin(elapsed*4);
+for(const e of enemies){
+ const u=e.userData;
+ if(u.dead){e.position.y=Math.max(-1.3,e.position.y-dt*1.1);e.rotation.z+=dt*.8;u.attack=Math.max(0,u.attack-dt);continue}
+ u.phase+=dt;u.attack=Math.max(0,u.attack-dt);u.hit=Math.max(0,u.hit-dt);
+ let dxp=hero.position.x-e.position.x,dzp=hero.position.z-e.position.z,dist=Math.hypot(dxp,dzp);
+ if(u.hit>0){e.scale.setScalar(1+u.hit*.18);e.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissiveIntensity=3})}else{e.scale.setScalar(1);e.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissiveIntensity=1.3})}
+ if(u.type==='skeleton'){
+  // skeletons patrol the wood until a wanderer comes close
+  if(started&&dist<11){
+   if(dist>1.6){e.position.x+=dxp/dist*dt*1.5;e.position.z+=dzp/dist*dt*1.5}
+   e.rotation.y=Math.atan2(-dxp,dzp);e.position.y=(u.baseY||0)+Math.sin(u.phase*3.1)*.06;
+  }else{
+   const tx=(u.homeX||0)+Math.cos(u.phase*.42+u.homeX)*3.4,tz=(u.homeZ||0)+Math.sin(u.phase*.36+u.homeZ)*3.2,rx=tx-e.position.x,rz=tz-e.position.z,rd=Math.hypot(rx,rz);
+   if(rd>.22){e.position.x+=rx/rd*dt*.82;e.position.z+=rz/rd*dt*.82;e.rotation.y=Math.atan2(-rx,rz)}
+   e.position.y=(u.baseY||0)+Math.sin(u.phase*3.1)*.06;
+   dist=Math.hypot(hero.position.x-e.position.x,hero.position.z-e.position.z);
+  }
+ }else{
+  e.position.y=(u.baseY||0)+Math.sin(u.phase*2.2)*.12;
+  if(dist<15&&dist>1.45){e.position.x+=dxp/dist*dt*(u.type==='wraith'?1.25:.9);e.position.z+=dzp/dist*dt*(u.type==='wraith'?1.25:.9);e.rotation.y=Math.atan2(-dxp,dzp)}
+ }
+ if(started&&dist<(u.type==='skeleton'?1.95:2.1)&&u.attack<=0){
+  u.attack=u.type==='skeleton'?1.5:1.35;
+  const raw=u.type==='wraith'?9:u.type==='skeleton'?11:12;
+  if(!tryHeroDamage(raw,'A guardian strikes you'))say('EVADE',.7);
+ }
+}
+// the Hollow Crown boss fight and town merchant proximity
+if(boss){
+ if(boss.alive){
+  boss.phase+=dt;boss.hit=Math.max(0,boss.hit-dt);
+  const bx=boss.group.position.x,bz=boss.group.position.z;
+  let tx=hero.position.x,tz=hero.position.z,td=Math.hypot(tx-bx,tz-bz),targetLocal=true;
+  for(const r of remotePlayers.values()){const d=Math.hypot(r.group.position.x-bx,r.group.position.z-bz);if(d<td){td=d;tx=r.group.position.x;tz=r.group.position.z;targetLocal=false}}
+  if(td<26){const facing=Math.atan2(tx-bx,-(tz-bz));let da=((facing-boss.group.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;boss.group.rotation.y+=da*(1-Math.exp(-2.4*dt))}
+  boss.group.position.y=boss.baseY+Math.sin(boss.phase*1.6)*.09;boss.group.scale.setScalar(boss.baseScale+(boss.hit>0?boss.hit*.09:0));
+  if(boss.rune){boss.rune.rotation.z+=dt*.5;boss.rune.material.opacity=.45+.2*Math.sin(boss.phase*3)+(boss.strike?.25:0)}
+  if(boss.strike){
+   boss.swing+=dt;const wind=Math.min(1,boss.swing/.62);
+   boss.axe.rotation.x=-.25-wind*1.3;boss.axe.rotation.z=-.25+wind*.58;
+   if(!boss.hitDone&&boss.swing>=.62){
+    boss.hitDone=true;spawnLootBurst(bx,bz,0xff4a24);
+    if(started&&!shopOpen&&targetLocal&&td<8.8){if(!tryHeroDamage(25,'THE HOLLOW CROWN CLEAVES YOU'))say('EVADE',.8)}
+   }
+   if(boss.swing>=1.28){boss.strike=false;boss.attack=1.7;boss.axe.rotation.x=-.25;boss.axe.rotation.z=-.25}
+  }else{
+   boss.axe.rotation.x=THREE.MathUtils.damp(boss.axe.rotation.x,-.25+Math.sin(boss.phase*1.8)*.08,6,dt);
+   boss.axe.rotation.z=THREE.MathUtils.damp(boss.axe.rotation.z,-.25,6,dt);
+   boss.attack=Math.max(0,boss.attack-dt);
+   if(started&&!shopOpen&&targetLocal&&td<9.2&&boss.attack<=0){boss.strike=true;boss.swing=0;boss.hitDone=false;setHint('THE HOLLOW CROWN RAISES ITS AXE — DODGE OR GUARD',1.5)}
+  }
+  if(boss.hit>0)boss.group.rotation.z=Math.sin(boss.hit*50)*.02;else boss.group.rotation.z=0;
+ }else{
+  boss.group.rotation.z=THREE.MathUtils.damp(boss.group.rotation.z,1.25,3,dt);
+  boss.group.position.y=THREE.MathUtils.damp(boss.group.position.y,-1.8,2.2,dt);if(boss.rune)boss.rune.material.opacity=Math.max(0,boss.rune.material.opacity-dt*1.5);
+  if(net.mode!=='online'&&boss.respawnAt&&performance.now()>boss.respawnAt){const relay=net.mode==='relay';respawnBoss();if(relay)sendNet({t:'boss-respawn'})}
+ }
+}
+nearMerchant=started&&!shopOpen?nearestMerchantTo(hero.position.x,hero.position.z):null;
+if(nearMerchant){promptEl.textContent=`E / TAP — ${nearMerchant.name} · ${nearMerchant.title}`;promptEl.classList.add('show','interactive')}
+else if(!shopOpen)promptEl.classList.remove('show','interactive');
+if(hitFlash>0)hitFlash-=dt;
+if(hp<=0){blocking=false;shadowTimer=0;drainTimer=0;skillCooldown=0;drainRing.material.opacity=0;hero.position.set(0,0,8);hp=100;stamina=100;enemies.forEach(e=>{if(e.userData.dead){e.userData.dead=false;e.userData.hp=e.userData.max;e.position.y=e.userData.baseY||0;e.scale.setScalar(1)}});enemyCount=enemies.length;say('THE ASHES RETURN YOU TO GREYHOLLOW',3)}
+const targetX=hero.position.x-Math.sin(yaw)*camDist,targetZ=hero.position.z+Math.cos(yaw)*camDist;camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,5,dt);camera.position.y=THREE.MathUtils.damp(camera.position.y,hero.position.y+4.4+pitch*4,5,dt);camera.position.z=THREE.MathUtils.damp(camera.position.z,targetZ,5,dt);const lookX=hero.position.x+Math.sin(yaw)*2.1,lookZ=hero.position.z-Math.cos(yaw)*2.1;camera.lookAt(lookX,hero.position.y+1.25+pitch*2,lookZ);
+if(net.active&&performance.now()-net.lastSend>95){net.lastSend=performance.now();sendState()}
+updateHUD(dt)}
+animateRemotes(dt);
 for(const l of worldLights){l.intensity*=1+Math.sin(elapsed*2+l.position.x)*.012}for(const p of plantData)p.material.emissiveIntensity=1.7+.3*Math.sin(elapsed*2+p.position.x);drawMap();renderer.render(scene,camera)}tick();
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+window.__ashenveil={hero,remotePlayers,net,classDefs,enemies,boss,merchants,equipment,inventory,blacksmithStock,potionStock,get gold(){return goldAmt},set gold(v){goldAmt=Number(v)||0;updateGoldHud()},get level(){return level},get xp(){return xp},get hp(){return hp},set hp(v){hp=v},get attackTimer(){return attackTimer},get blocking(){return blocking},get classId(){return classId},get mode(){return net.mode},get players(){return remotePlayers.size+1},get stamina(){return stamina},get shopOpen(){return shopOpen},openShop,closeShop,buyItem,equipItem,bossHit,grantBossRewards,finishBoss,connectNet};
 </script>
 </body></html>
