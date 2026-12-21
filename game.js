@@ -279,10 +279,14 @@ function makeCharacter(name,coat,hair,accent){
   for(const side of [-1,1]){const tie=makeMesh(new THREE.TorusGeometry(.145,.018,5,12),darkLeather,rig);tie.position.set(side*.18,1.72,.36);tie.rotation.y=Math.PI/2}
  }
 
+ // Visual-only pivot groups keep limb motion and weapon poses isolated from root movement and hitboxes.
+ const headPivot=new THREE.Group();headPivot.position.copy(head.position);rig.remove(head);rig.add(headPivot);head.position.set(0,0,0);headPivot.add(head);
+ const weaponPivot=new THREE.Group();weaponPivot.position.set(0,0,0);arms[1].add(weaponPivot);
+
  // The party begins unarmed and without magical or lantern equipment.
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
- return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat};
+ return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat,headPivot,weaponPivot,pose:{attack:0,spell:0,impact:0},baseRigY:0};
 }
 const jackson=makeCharacter('JACKSON','#617b5b','#392c25','#c9935e');
 const james=makeCharacter('JAMES','#344f68','#3c3028','#a6c5a2');
@@ -516,10 +520,22 @@ const staffCrystalTemplate=makeMesh(new THREE.OctahedronGeometry(.19,0),material
 const weaponTemplates=[swordMeshTemplate,gunMeshTemplate,staffMeshTemplate,staffCrystalTemplate];weaponTemplates.forEach(template=>{template.visible=false;});
 const staffCrystalMeshes=[];
 party.forEach((c,i)=>{
-  if(i===0){const sword=swordMeshTemplate.clone();sword.visible=true;c.arms[1].add(sword);}
-  if(i===1){const gun=gunMeshTemplate.clone();gun.visible=true;c.arms[1].add(gun);}
-  if(i===2){const staff=staffMeshTemplate.clone();staff.visible=true;c.arms[1].add(staff);const crystal=staffCrystalTemplate.clone();crystal.visible=true;c.arms[1].add(crystal);staffCrystalMeshes.push(crystal);}
+  if(i===0){const sword=swordMeshTemplate.clone();sword.visible=true;c.weaponPivot.add(sword);c.weaponMesh=sword;}
+  if(i===1){const gun=gunMeshTemplate.clone();gun.visible=true;c.weaponPivot.add(gun);c.weaponMesh=gun;}
+  if(i===2){const staff=staffMeshTemplate.clone();staff.visible=true;c.weaponPivot.add(staff);const crystal=staffCrystalTemplate.clone();crystal.visible=true;c.weaponPivot.add(crystal);staffCrystalMeshes.push(crystal);c.weaponMesh=staff;c.staffCrystal=crystal;}
 });
+
+// Lightweight pooled combat visuals: gun flashes, sword arcs, and spell motes reuse scene meshes.
+const combatEffectPools={particles:[],swordArcs:[],glows:[]};
+for(let i=0;i<18;i++){
+ const particle=makeMesh(new THREE.SphereGeometry(.055,6,4),mat(i%3?'#ffd58a':'#8cecff',.28,0,{transparent:true,opacity:0,depthWrite:false,emissive:i%3?'#ff9d45':'#41cfff',emissiveIntensity:2.2}),scene);
+ particle.visible=false;combatEffectPools.particles.push({mesh:particle,life:0,velocity:new THREE.Vector3(),base:new THREE.Vector3()});
+}
+for(let i=0;i<4;i++){
+ const arc=makeMesh(new THREE.TorusGeometry(.48,.018,5,28,Math.PI*.72),mat('#e8f4ff',.2,.7,{transparent:true,opacity:0,depthWrite:false,emissive:'#9dcfff',emissiveIntensity:2}),scene);
+ arc.visible=false;combatEffectPools.swordArcs.push({mesh:arc,life:0});
+}
+const reusableSpellLight=new THREE.PointLight('#72dfff',0,5,2);reusableSpellLight.visible=false;scene.add(reusableSpellLight);
 
 // Register emissive-only bloom targets after scene geometry is built.
 function registerBloomTarget(root){
@@ -849,13 +865,38 @@ function toggleAimMode(){
   ui.aimReticle?.classList.toggle('hidden',!combatState.aiming);
   showToast(combatState.aiming?'Aim mode · no target lock available':'Aim mode off');
 }
+function launchCombatEffects(kind,index=0){
+  const active=activeCharacter(),origin=new THREE.Vector3();active.root.getWorldPosition(origin);origin.y+=1.35;
+  if(kind==='gun'||kind==='spell'){
+    reusableSpellLight.position.copy(origin);reusableSpellLight.position.z-=.25;reusableSpellLight.visible=true;
+    reusableSpellLight.color.set(kind==='gun'?'#ffb45e':'#72dfff');reusableSpellLight.intensity=kind==='gun'?9:7;
+  }
+  let launched=0;
+  for(const item of combatEffectPools.particles){
+    if(item.life>0||launched>=12)continue;
+    item.life=.28+(launched%4)*.035;item.mesh.visible=true;item.mesh.position.copy(origin);
+    item.base.copy(origin);item.velocity.set((rand()-.5)*2.8,(rand()-.2)*2.1,-1.6-rand()*2.2);
+    item.mesh.material.opacity=.9;launched++;
+  }
+  if(kind==='sword'){
+    const item=combatEffectPools.swordArcs.find(p=>p.life<=0)||combatEffectPools.swordArcs[0];
+    item.life=.34;item.mesh.visible=true;item.mesh.position.copy(origin);item.mesh.position.z-=.12;item.mesh.rotation.set(-.2,index*Math.PI*.25,.12);
+    item.mesh.material.opacity=.82;
+  }
+}
+function updateCombatEffects(dt,elapsed){
+  reusableSpellLight.intensity*=Math.exp(-dt*8);if(reusableSpellLight.intensity<.08)reusableSpellLight.visible=false;
+  for(const item of combatEffectPools.particles){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.velocity.y-=dt*.8;item.mesh.position.addScaledVector(item.velocity,dt);item.mesh.scale.setScalar(.7+item.life*2);item.mesh.material.opacity=clamp(item.life*3.2,0,.9)}
+  for(const item of combatEffectPools.swordArcs){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.mesh.rotation.z+=dt*5;item.mesh.scale.setScalar(1+(.34-item.life)*2.8);item.mesh.material.opacity=clamp(item.life*2.4,0,.82)}
+}
 function castQuickSpell(index){
   const now=performance.now(),spell=quickSpells[index];
   if(combatCooldowns[index]>now){showToast(`${spell.name} cooling down`);return}
   if(combatState.mana<spell.cost){showToast(`Not enough mana for ${spell.name}`);return}
   combatState.mana-=spell.cost;combatCooldowns[index]=now+spell.cooldown*1000;
-  const active=activeCharacter();active.rig.position.y=.32;active.rig.rotation.z=index%2?-.12:.12;
-  setTimeout(()=>{active.rig.position.y=0;active.rig.rotation.z=0},260);
+  const active=activeCharacter();active.pose.spell=Math.max(active.pose.spell,1);active.pose.attack=0;
+  active.rig.rotation.z=index%2?-.12:.12;
+  launchCombatEffects('spell',index);
   showToast(`${spell.name} cast · ${spell.cost} mana`);
 }
 function performAttack(){
@@ -867,9 +908,8 @@ function performAttack(){
     combatState.ammo--;
   }
   combatState.mana-=weapon.cost;combatState.weaponCooldownUntil=now+weapon.cooldown*1000;
-  const active=activeCharacter();
-  active.arms[0].rotation.x=-1.15;active.arms[1].rotation.x=combatState.weaponIndex===1?-1.55:-.75;
-  setTimeout(()=>{active.arms[0].rotation.x=0;active.arms[1].rotation.x=0},combatState.weaponIndex===1?330:180);
+  const active=activeCharacter();active.pose.attack=1;active.pose.spell=0;
+  launchCombatEffects(combatState.weaponIndex===0?'gun':combatState.weaponIndex===1?'sword':'spell',combatState.weaponIndex);
   showToast(combatState.weaponIndex===0?'Gun fired':combatState.weaponIndex===1?'Sword strike':'Staff pulse');
 }
 function performJump(){
@@ -1066,7 +1106,7 @@ function updateMovement(dt){
  const padMove=gamepadState.leftStick||{lx:0,ly:0};
  const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-touchMove.y-padMove.ly;
  const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+touchMove.x+padMove.lx;
- if(!forward&&!side){party.forEach(c=>{c.walk*=.82;c.arms.forEach(a=>a.rotation.x*=.82);c.legs.forEach(l=>l.rotation.x*=.82)});return}
+ if(!forward&&!side){party.forEach(c=>{c.walk*=Math.exp(-dt*8);c.arms.forEach(a=>a.rotation.x*=Math.exp(-dt*10));c.legs.forEach(l=>l.rotation.x*=Math.exp(-dt*10));c.rig.position.y=damp(c.rig.position.y,c.baseRigY,10,dt);c.rig.rotation.z=damp(c.rig.rotation.z,0,10,dt);c.headPivot.rotation.y=damp(c.headPivot.rotation.y,0,7,dt);c.headPivot.rotation.x=damp(c.headPivot.rotation.x,0,7,dt);c.weaponPivot.rotation.x=damp(c.weaponPivot.rotation.x,0,12,dt);c.weaponPivot.rotation.z=damp(c.weaponPivot.rotation.z,0,12,dt)});return}
  const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||gamepadSprint||(Math.abs(padMove.ly)>.82))?9.2:5.2;
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
  const length=Math.hypot(dx,dz)||1,active=activeCharacter();
@@ -1099,6 +1139,19 @@ function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elap
  const fp=forestMotePositions,s=forestMoteSeeds;for(let i=0;i<forestMoteCount;i++){const j=i*3,k=i*4;fp[j]=forestMoteBaseX[i]+Math.sin(elapsed*s[k+1]*.37+s[k])*s[k+2]*.75;fp[j+1]=forestMoteBaseY[i]+Math.sin(elapsed*s[k+1]+s[k])*s[k+2];fp[j+2]=forestMoteBaseZ[i]+Math.cos(elapsed*s[k+1]*.31+s[k])*s[k+2]*.55}forestMoteGeo.attributes.position.needsUpdate=true;
  const sp=skyMotePositions,ss=skyMoteSeeds;for(let i=0;i<skyMoteCount;i++){const j=i*3;sp[j+1]=ss[j+2]+Math.sin(elapsed*ss[j+1]+ss[j])*.55}skyMoteGeo.attributes.position.needsUpdate=true;
  staffCrystalMeshes.forEach(crystal=>{crystal.material.emissiveIntensity=1.8+Math.sin(elapsed*2.2)*.42;});
+ party.forEach((c,index)=>{
+  c.pose.attack=damp(c.pose.attack,0,10,dt);c.pose.spell=damp(c.pose.spell,0,8,dt);c.pose.impact=damp(c.pose.impact,0,12,dt);
+  const attack=c.pose.attack,spell=c.pose.spell,impact=c.pose.impact;
+  c.headPivot.rotation.y=damp(c.headPivot.rotation.y,spell*(!index?.18:-.12)+(rand()<.0001?(.5-rand())*.12:0),7,dt);
+  c.headPivot.rotation.x=damp(c.headPivot.rotation.x,impact*.08-spell*.12,8,dt);
+  c.weaponPivot.rotation.x=damp(c.weaponPivot.rotation.x,-attack*(index===1?.85:index===0?1.35:.65)-spell*.25,12,dt);
+  c.weaponPivot.rotation.z=damp(c.weaponPivot.rotation.z,attack*(index===0?-.9:.35)+spell*(index===2?.18:-.12),12,dt);
+  c.rig.rotation.z=damp(c.rig.rotation.z,spell*(index%2?-.12:.12)-impact*.05,8,dt);
+  c.rig.position.y=damp(c.rig.position.y,c.baseRigY+spell*.12,10,dt);
+  c.arms[0].rotation.x=damp(c.arms[0].rotation.x,-attack*(.8+index*.12)-spell*.65,12,dt);
+  c.arms[1].rotation.x=damp(c.arms[1].rotation.x,-attack*(index===1?1.55:index===0?1.2:.75)-spell*.55,12,dt);
+ });
+ updateCombatEffects(dt,elapsed);
 }
 function startBarrierCutscene(solo=false){
   if(state.barrierSolved||state.cinematic)return;
