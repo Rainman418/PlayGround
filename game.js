@@ -1,9 +1,13 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js';
 
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileQuality?1.25:1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, isMobileQuality?1.5:1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -19,39 +23,44 @@ const damp=(a,b,k,dt)=>THREE.MathUtils.damp(a,b,k,dt);
 const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}};
 const rand=random(72191);
 const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
-
-// Deterministic in-memory procedural PBR textures. These remain mapped to existing geometry,
-// so no scene positions, path samples, or colliders are altered.
-function makeCanvasTexture(kind,base='#687064'){
-  const size=128,c=document.createElement('canvas');c.width=c.height=size;
-  const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
-  const textureRand=random(0x5A17 + kind.split('').reduce((hash,ch)=>((hash<<5)-hash+ch.charCodeAt(0))|0,0));
-  const image=ctx.getImageData(0,0,size,size),data=image.data;
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=(y*size+x)*4,s=Math.sin(x*12.9898+y*78.233)*43758.5453;const n=s-Math.floor(s);const k=(n-.5)*(kind==='metal'?18:28);data[i]+=k;data[i+1]+=k;data[i+2]+=k}
-  ctx.putImageData(image,0,0);
-  if(kind==='stone'||kind==='ground'||kind==='wood'){
-    ctx.globalAlpha=.38;
-    for(let i=0;i<(kind==='wood'?28:50);i++){ctx.strokeStyle=kind==='wood'?`rgba(60,38,24,${.2+textureRand()*.25})`:`rgba(25,38,29,${.12+textureRand()*.18})`;ctx.lineWidth=kind==='wood'?1+textureRand()*3:.5+textureRand()*1.8;ctx.beginPath();const x=textureRand()*size,y=kind==='wood'?textureRand()*size:0;ctx.moveTo(x,y);for(let s=0;s<7;s++)ctx.lineTo((x+s*size/7+textureRand()*8)%size,kind==='wood'?y+textureRand()*9:textureRand()*size);ctx.stroke()}
-  }
-  if(kind==='metal')for(let i=0;i<18;i++){ctx.strokeStyle='rgba(255,255,255,.09)';ctx.beginPath();ctx.moveTo(textureRand()*size,textureRand()*size);ctx.lineTo(textureRand()*size,textureRand()*size);ctx.stroke()}
-  const texture=new THREE.CanvasTexture(c);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(kind==='wood'?2:3,kind==='wood'?6:3);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
-}
-const stoneAlbedo=makeCanvasTexture('stone','#62685c'),groundAlbedo=makeCanvasTexture('ground','#38483a');
-const stoneRoughness=makeCanvasTexture('stone','#9a9a90'),groundRoughness=makeCanvasTexture('ground','#b4b8a6');
-const metalTexture=makeCanvasTexture('metal','#7b8082'),woodTexture=makeCanvasTexture('wood','#5a3824');
-const stoneMap=new THREE.MeshStandardMaterial({map:stoneAlbedo,roughnessMap:stoneRoughness,roughness:.78,bumpMap:stoneRoughness,bumpScale:.085,color:'#aeb1a5'});
-const groundMap=new THREE.MeshStandardMaterial({map:groundAlbedo,roughnessMap:groundRoughness,roughness:.92,bumpMap:groundRoughness,bumpScale:.055});
-
 const materials={
   bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
 };
+
+// Selective bloom: only deliberately emissive portal, flora, staff, and crystal materials glow.
+const bloomTargets=new Set([materials.mossGlow,materials.cyanGlow,materials.crystal,materials.lilac,materials.gold]);
+const bloomComposer=new EffectComposer(renderer);
+bloomComposer.addPass(new RenderPass(scene,camera));
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),isMobileQuality?.34:.48,.58,.78);
+bloomComposer.addPass(bloomPass);
+bloomComposer.addPass(new OutputPass());
+const darkMaterial=new THREE.MeshBasicMaterial({color:'#000000'});
+const bloomOriginalMaterials=new WeakMap();
+function renderSelectiveBloom(){
+ const hidden=[];
+ scene.traverse((object)=>{
+  if(!object.isMesh||!object.material)return;
+  if(Array.isArray(object.material)){
+   const replacement=object.material.map((material)=>bloomTargets.has(material)?material:darkMaterial);
+   bloomOriginalMaterials.set(object,replacement);
+   object.material=replacement;
+   hidden.push(object);
+  }else if(!bloomTargets.has(object.material)&&object.material!==darkMaterial){
+   bloomOriginalMaterials.set(object,object.material);
+   object.material=darkMaterial;
+   hidden.push(object);
+  }
+ });
+ bloomComposer.render();
+ hidden.forEach((object)=>{object.material=bloomOriginalMaterials.get(object)});
+}
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
-const hemi=new THREE.HemisphereLight('#d8e6d2','#263b2d',1.55);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:1536, isMobileQuality?1024:1536);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;sun.shadow.radius=2;scene.add(sun);
+const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;sun.shadow.camera.near=.5;sun.shadow.camera.far=180;scene.add(sun);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
-const groundMat=groundMap;
+const groundMat=mat('#334338');
 const forestGround=new THREE.Mesh(new THREE.PlaneGeometry(200,200),groundMat);forestGround.rotation.x=-Math.PI/2;forestGround.position.y=-.12;forestGround.receiveShadow=true;forest.add(forestGround);
 const makeMesh=(geo,material,parent=forest)=>{const m=new THREE.Mesh(geo,material);parent.add(m);return m};
 const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;return o};
@@ -60,8 +69,7 @@ const setShadow=(o,receive=true)=>{o.castShadow=true;o.receiveShadow=receive;ret
 const pathPoints=[V(0,-.045,54),V(-3,-.04,38),V(-1,-.04,24),V(-5,-.04,12),V(1,-.04,3),V(5,-.04,-8),V(1,-.04,-19),V(0,-.04,-29),V(-2,-.04,-43),V(0,-.04,-58),V(3,-.04,-72)];
 const pathCurve=new THREE.CatmullRomCurve3(pathPoints);
 const pathGeo=new THREE.TubeGeometry(pathCurve,150,2.85,10,false);
-const pathMaterial=makeCanvasTexture('ground','#756a50');
-const path=makeMesh(pathGeo,new THREE.MeshStandardMaterial({map:pathMaterial,roughness:.98,bumpMap:pathMaterial,bumpScale:.075}));path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;
+const path=makeMesh(pathGeo,mat('#756a50',1));path.position.y=.018;path.scale.y=.038;path.receiveShadow=true;
 // Gravel, pebbles, rough soil and moss lie along the trail rather than in the camera/world story path.
 for(let i=0;i<230;i++){
   const t=rand(),p=pathCurve.getPoint(t),tangent=pathCurve.getTangent(t),n=V(-tangent.z,0,tangent.tangentX===undefined?tangent.x:tangent.x).normalize();
@@ -248,31 +256,10 @@ function makeCharacter(name,coat,hair,accent){
   for(const side of [-1,1]){const tie=makeMesh(new THREE.TorusGeometry(.145,.018,5,12),darkLeather,rig);tie.position.set(side*.18,1.72,.36);tie.rotation.y=Math.PI/2}
  }
 
- // Visual-only weapon rigs. Existing arm transforms, attack logic, and character placement stay unchanged.
- const gunRig=new THREE.Group();gunRig.position.set(.48,1.05,-.02);gunRig.rotation.set(-.12,.08,.08);rig.add(gunRig);
- const gunMetal=mat('#555e61',.31,.72,{map:metalTexture});
- const gunDark=mat('#252b2d',.38,.82);
- const barrel=makeMesh(new THREE.CylinderGeometry(.055,.065,.68,10),gunMetal,gunRig);barrel.position.set(.02,.03,-.34);barrel.rotation.x=Math.PI/2;setShadow(barrel);
- const receiver=makeMesh(new THREE.BoxGeometry(.16,.16,.38),gunDark,gunRig);receiver.position.set(0,.02,-.12);setShadow(receiver);
- const grip=makeMesh(new THREE.BoxGeometry(.11,.28,.12),gunDark,gunRig);grip.position.set(0,-.17,.05);grip.rotation.x=-.22;setShadow(grip);
-
- const swordRig=new THREE.Group();swordRig.position.set(.42,.88,-.02);swordRig.rotation.set(-.18,.12,.62);rig.add(swordRig);
- const swordBlade=makeMesh(new THREE.BoxGeometry(.075,1.15,.025),mat('#c4d0d2',.22,.82,{map:metalTexture}),swordRig);swordBlade.position.set(.02,.6,0);setShadow(swordBlade);
- const swordEdge=makeMesh(new THREE.BoxGeometry(.018,1.05,.035),mat('#eef7f7',.16,.9),swordRig);swordEdge.position.set(.055,.61,.002);setShadow(swordEdge);
- const swordGuard=makeMesh(new THREE.BoxGeometry(.42,.055,.09),mat('#9e7e43',.28,.68),swordRig);swordGuard.position.set(.02,.04,0);setShadow(swordGuard);
- const swordGrip=makeMesh(new THREE.CylinderGeometry(.055,.055,.32,8),mat('#38271f',.78),swordRig);swordGrip.position.set(.02,-.18,0);setShadow(swordGrip);
-
- const staffRig=new THREE.Group();staffRig.position.set(.48,.92,-.02);staffRig.rotation.set(.12,.05,-.18);rig.add(staffRig);
- const staffWood=mat('#6f4428',.46,0,{map:woodTexture});
- const staffShaft=makeMesh(new THREE.CylinderGeometry(.045,.065,1.58,10),staffWood,staffRig);staffShaft.position.y=.18;setShadow(staffShaft);
- const staffRing=makeMesh(new THREE.TorusGeometry(.18,.035,8,18),mat('#b58b50',.3,.58),staffRig);staffRing.position.y=.94;staffRing.rotation.x=Math.PI/2;
- const staffCore=makeMesh(new THREE.OctahedronGeometry(.14,1),mat('#86ffe1',.16,.12,{emissive:'#43e1bd',emissiveIntensity:2.35}),staffRig);staffCore.position.y=.98;staffCore.castShadow=true;
-
- gunRig.visible=false;swordRig.visible=false;staffRig.visible=false;
- const weaponRigs=[gunRig,swordRig,staffRig];
+ // The party begins unarmed and without magical or lantern equipment.
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
- return {name,root,rig,arms,legs,weaponRigs,tag:nameTag,walk:0,coat};
+ return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat};
 }
 const jackson=makeCharacter('JACKSON','#617b5b','#392c25','#c9935e');
 const james=makeCharacter('JAMES','#344f68','#3c3028','#a6c5a2');
@@ -283,12 +270,12 @@ const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
 const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.45);forest.add(portalRig);
 const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*6.0-r*18.0-uTime*3.1)+sin(a*3.0+r*22.0+uTime*2.0); float core=1.0-smoothstep(.68,1.0,r); float ring=smoothstep(.66,.92,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*15.0+r*38.0-uTime*4.5); vec3 blue=vec3(.08,.28,.72); vec3 purple=mix(uColor,vec3(.64,.28,1.0),.55); vec3 c=mix(blue,purple,.48+.26*swirl+.18*noise); c=mix(c,vec3(.72,.88,1.0),ring*.85); float alpha=core*(.74+.22*noise)+ring*.72; gl_FragColor=vec4(c,alpha);}`});
 const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.08;
-const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.y=1.55;
-const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.y=1.55;
-const portalStoneMat=stoneMap.clone();portalStoneMat.color.set('#697067');portalStoneMat.roughness=.82;portalStoneMat.bumpScale=.11;
-// Moss gathers in creases and lit crystal veins follow the portal's carved geometry.
-for(let i=0;i<18;i++){const moss=makeMesh(new THREE.SphereGeometry(.055+rand()*.09,7,5),i%3?materials.moss:materials.mossGlow,portalRig);const side=i%2?-1:1;moss.position.set(side*(2.25+rand()*.55),-2.9+rand()*5.1,.67+rand()*.08);moss.scale.set(1.5,.35,.5)}
-for(let i=0;i<12;i++){const vein=makeMesh(new THREE.CapsuleGeometry(.018,.28+rand()*.38,3,5),i%3?materials.crystal:materials.lilac,portalRig);const side=i%2?-1:1;vein.position.set(side*(2.22+rand()*.52),-2.55+rand()*5.25,.73);vein.rotation.z=side*(.42+rand()*.55);vein.rotation.x=(rand()-.5)*.3}
+const portalRingMaterial=mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7});
+const portalOuterMaterial=mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9});
+bloomTargets.add(portalRingMaterial);bloomTargets.add(portalOuterMaterial);
+const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),portalRingMaterial,portalRig);portalRing.scale.y=1.55;
+const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),portalOuterMaterial,portalRig);portalOuter.scale.y=1.55;
+const portalStoneMat=mat('#555a51',.9);
 // Wide carved side pillars and the heavy lintel form the ancient stone archway.
 for(const side of [-1,1]){
   const pillar=makeMesh(new THREE.BoxGeometry(1.08,5.9,1.18),portalStoneMat,portalRig);pillar.position.set(side*2.45,-.62,.05);pillar.rotation.z=side*.025;setShadow(pillar);
@@ -425,9 +412,7 @@ for(let i=0;i<44;i++){
  rock.position.set(x,.12+Math.max(0,1-r/28)*.18,z);rock.scale.set(1.4,.6+rand()*.5,1);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;
 }
 // Ruined arch, plinths, glyph stones and old crystal growths.
-const ruinMat=stoneMap.clone();ruinMat.color.set('#858774');ruinMat.roughness=.88;ruinMat.bumpScale=.09;const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
-for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=5+rand()*17,x=Math.cos(a)*r,z=Math.sin(a)*r;const moss=makeMesh(new THREE.SphereGeometry(.08+rand()*.16,7,5),i%4===0?materials.mossGlow:materials.moss,mainIsland);moss.position.set(x,.12+rand()*.18,z);moss.scale.set(1.8,.32,1)}
-for(let i=0;i<10;i++){const a=i/10*Math.PI*2,r=6+rand()*16,x=Math.cos(a)*r,z=Math.sin(a)*r;const vein=makeMesh(new THREE.CapsuleGeometry(.022,.42+rand()*.55,3,6),i%3?materials.crystal:materials.lilac,mainIsland);vein.position.set(x,.35+rand()*.55,z);vein.rotation.z=(rand()-.5)*.9;vein.rotation.x=(rand()-.5)*.7}
+const ruinMat=mat('#747762',.91);const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
 function pillar(parent,x,z,h=4,w=.65){const body=makeMesh(new THREE.BoxGeometry(w,h,w),ruinMat,parent);body.position.set(x,h/2+.18,z);body.rotation.y=(rand()-.5)*.16;body.castShadow=true;body.receiveShadow=true;const cap=makeMesh(new THREE.BoxGeometry(w*1.3,.28,w*1.3),materials.stone2,parent);cap.position.set(x,h+.3,z);cap.rotation.y=body.rotation.y;return body}
 for(const [x,z,h] of [[-8,-7,7],[-5,-8,5],[8,-8,6],[11,-4,4],[-12,3,5],[13,7,5],[4,12,3],[-3,14,4]])pillar(mainIsland,x,z,h,.72);
 // Crystal blades clustered in the sanctuary.
@@ -783,7 +768,6 @@ function healPlayer(){
 }
 function equipWeapon(index){
   combatState.weaponIndex=(index+weapons.length)%weapons.length;
-  party.forEach((character)=>character.weaponRigs.forEach((rig,rigIndex)=>{rig.visible=rigIndex===combatState.weaponIndex}));
   combatState.weaponCooldownUntil=0;showToast(`Equipped ${weapons[combatState.weaponIndex].name}`);
 }
 function cycleWeapon(direction=1){equipWeapon(combatState.weaponIndex+direction)}
@@ -1027,7 +1011,7 @@ function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinemati
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
- state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8baea8',.0095);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
 }
@@ -1060,7 +1044,7 @@ function finishBarrierCutscene(){
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
   // Magical Forest visual restyle: deep moonlit blue shadows, cyan bioluminescence,
   // and violet atmosphere.  No terrain, collision, trigger, camera, or character values change.
-  scene.fog=new THREE.FogExp2('#09172f',.020);scene.background=new THREE.Color('#050d20');
+  scene.fog=new THREE.FogExp2('#08152e',.024);scene.background=new THREE.Color('#050d20');
   hemi.color.set('#9bafff');hemi.groundColor.set('#17122f');hemi.intensity=.92;
   sun.color.set('#88bde8');sun.intensity=2.75;sun.position.set(-34,54,-18);
   fill.color.set('#64d8d2');fill.intensity=1.32;groundMat.color.set('#10291f');
@@ -1104,8 +1088,9 @@ function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
  const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobile?1.25:1.5));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  renderer.setSize(width,height,false);
+ bloomComposer.setSize(width,height);
  camera.aspect=width/height;
  const landscape=width>=height;
  camera.fov=landscape?THREE.MathUtils.clamp(54-(camera.aspect-1.0)*3.5,50,54):54;
@@ -1160,6 +1145,8 @@ function animate(){
   updateActionHud(dt);
  }
  if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
+ bloomComposer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+ renderSelectiveBloom();
  renderer.render(scene,camera);
 }
 camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);animate();
