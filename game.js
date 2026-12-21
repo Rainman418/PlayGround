@@ -7,7 +7,7 @@ import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, isMobileQuality?1.5:1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -16,6 +16,11 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.38,.32,1.12);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -26,38 +31,10 @@ const mat=(color,roughness=.85,metalness=0,extra={})=>new THREE.MeshStandardMate
 const materials={
   bark:mat('#392b24',.82), barkLight:mat('#554034',.78), barkDeep:mat('#251d18',.88), leaf:mat('#203b2e',.72), leaf2:mat('#2a4934',.68), leaf3:mat('#3c5940',.66), moss:mat('#4b6647',.9), mossGlow:mat('#58c58b',.62,0,{emissive:'#35a873',emissiveIntensity:.72}), cyanGlow:mat('#77e8df',.42,0,{emissive:'#55bfc8',emissiveIntensity:1.05}), stone:mat('#485148',.92), stone2:mat('#5f695b',.88), crystal:mat('#66efc9',.22,.12,{emissive:'#26bd96',emissiveIntensity:1.55}), lilac:mat('#a18aff',.24,.08,{emissive:'#6951ea',emissiveIntensity:1.2}), gold:mat('#e4cc8b',.25,.25,{emissive:'#9d7130',emissiveIntensity:.3})
 };
-
-// Selective bloom: only deliberately emissive portal, flora, staff, and crystal materials glow.
-const bloomTargets=new Set([materials.mossGlow,materials.cyanGlow,materials.crystal,materials.lilac,materials.gold]);
-const bloomComposer=new EffectComposer(renderer);
-bloomComposer.addPass(new RenderPass(scene,camera));
-const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),isMobileQuality?.34:.48,.58,.78);
-bloomComposer.addPass(bloomPass);
-bloomComposer.addPass(new OutputPass());
-const darkMaterial=new THREE.MeshBasicMaterial({color:'#000000'});
-const bloomOriginalMaterials=new WeakMap();
-function renderSelectiveBloom(){
- const hidden=[];
- scene.traverse((object)=>{
-  if(!object.isMesh||!object.material)return;
-  if(Array.isArray(object.material)){
-   const replacement=object.material.map((material)=>bloomTargets.has(material)?material:darkMaterial);
-   bloomOriginalMaterials.set(object,replacement);
-   object.material=replacement;
-   hidden.push(object);
-  }else if(!bloomTargets.has(object.material)&&object.material!==darkMaterial){
-   bloomOriginalMaterials.set(object,object.material);
-   object.material=darkMaterial;
-   hidden.push(object);
-  }
- });
- bloomComposer.render();
- hidden.forEach((object)=>{object.material=bloomOriginalMaterials.get(object)});
-}
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;sun.shadow.camera.near=.5;sun.shadow.camera.far=180;scene.add(sun);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:1536,isMobileQuality?1024:1536);sun.shadow.radius=2;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;scene.add(sun);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
@@ -270,11 +247,8 @@ const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
 const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.45);forest.add(portalRig);
 const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*6.0-r*18.0-uTime*3.1)+sin(a*3.0+r*22.0+uTime*2.0); float core=1.0-smoothstep(.68,1.0,r); float ring=smoothstep(.66,.92,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*15.0+r*38.0-uTime*4.5); vec3 blue=vec3(.08,.28,.72); vec3 purple=mix(uColor,vec3(.64,.28,1.0),.55); vec3 c=mix(blue,purple,.48+.26*swirl+.18*noise); c=mix(c,vec3(.72,.88,1.0),ring*.85); float alpha=core*(.74+.22*noise)+ring*.72; gl_FragColor=vec4(c,alpha);}`});
 const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.08;
-const portalRingMaterial=mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7});
-const portalOuterMaterial=mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9});
-bloomTargets.add(portalRingMaterial);bloomTargets.add(portalOuterMaterial);
-const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),portalRingMaterial,portalRig);portalRing.scale.y=1.55;
-const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),portalOuterMaterial,portalRig);portalOuter.scale.y=1.55;
+const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.y=1.55;
+const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.y=1.55;
 const portalStoneMat=mat('#555a51',.9);
 // Wide carved side pillars and the heavy lintel form the ancient stone archway.
 for(const side of [-1,1]){
@@ -1090,7 +1064,9 @@ function resizeViewport(){
  const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  renderer.setSize(width,height,false);
- bloomComposer.setSize(width,height);
+ composer.setPixelRatio(renderer.getPixelRatio());
+ composer.setSize(width,height);
+ bloomPass.strength=mobile?.32:.38;
  camera.aspect=width/height;
  const landscape=width>=height;
  camera.fov=landscape?THREE.MathUtils.clamp(54-(camera.aspect-1.0)*3.5,50,54):54;
@@ -1145,8 +1121,6 @@ function animate(){
   updateActionHud(dt);
  }
  if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
- bloomComposer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
- renderSelectiveBloom();
- renderer.render(scene,camera);
+ composer.render();
 }
 camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);animate();
