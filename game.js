@@ -2,12 +2,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/OutputPass.js';
 
 const canvas = document.querySelector('#world');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+const maxPixelRatio=isMobileQuality?1.25:1.5;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,maxPixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -16,11 +16,23 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
-const composer=new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene,camera));
-const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.38,.32,1.12);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
+const BLOOM_LAYER=1;
+const bloomComposer=new EffectComposer(renderer);
+bloomComposer.renderToScreen=false;
+bloomComposer.addPass(new RenderPass(scene,camera));
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.68,.34,.82);
+bloomComposer.addPass(bloomPass);
+bloomComposer.setPixelRatio(Math.min(window.devicePixelRatio||1,maxPixelRatio)*.5);
+bloomComposer.setSize(window.innerWidth,window.innerHeight);
+const bloomCompositeScene=new THREE.Scene();
+const bloomCompositeCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const bloomCompositeMaterial=new THREE.ShaderMaterial({
+  uniforms:{bloomTexture:{value:null}},
+  vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+  fragmentShader:'uniform sampler2D bloomTexture; varying vec2 vUv; void main(){vec3 glow=texture2D(bloomTexture,vUv).rgb;gl_FragColor=vec4(glow*.62,1.0);}',
+  transparent:true,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false,toneMapped:false
+});
+bloomCompositeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bloomCompositeMaterial));
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -34,7 +46,8 @@ const materials={
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#d8e6d2','#19291d',1.45);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:1536,isMobileQuality?1024:1536);sun.shadow.radius=2;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;scene.add(sun);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,18);sun.castShadow=true;const shadowMapSize=isMobileQuality?1024:2048;
+sun.shadow.mapSize.set(shadowMapSize,shadowMapSize);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;sun.shadow.camera.near=.5;sun.shadow.camera.far=145;scene.add(sun);
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(20,14,-30);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
@@ -243,8 +256,11 @@ const james=makeCharacter('JAMES','#344f68','#3c3028','#a6c5a2');
 const sarah=makeCharacter('SARAH','#8c6256','#5b382c','#d2ba77');
 const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
 
+// Selective bloom membership is assigned after scene geometry is built, so gameplay meshes remain untouched.
+const registerBloomObject=(object)=>{object.traverse?.(child=>{if(child.isMesh)child.layers.enable(BLOOM_LAYER)})};
+
 // The far end of the trail opens into a monumental ancient portal with a blue-purple vortex.
-const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.45);forest.add(portalRig);
+const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.45);forest.add(portalRig);registerBloomObject(portalRig);
 const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*6.0-r*18.0-uTime*3.1)+sin(a*3.0+r*22.0+uTime*2.0); float core=1.0-smoothstep(.68,1.0,r); float ring=smoothstep(.66,.92,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*15.0+r*38.0-uTime*4.5); vec3 blue=vec3(.08,.28,.72); vec3 purple=mix(uColor,vec3(.64,.28,1.0),.55); vec3 c=mix(blue,purple,.48+.26*swirl+.18*noise); c=mix(c,vec3(.72,.88,1.0),ring*.85); float alpha=core*(.74+.22*noise)+ring*.72; gl_FragColor=vec4(c,alpha);}`});
 const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.y=1.55;portalFace.position.z=.08;
 const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.y=1.55;
@@ -756,6 +772,7 @@ function castQuickSpell(index){
   if(combatState.mana<spell.cost){showToast(`Not enough mana for ${spell.name}`);return}
   combatState.mana-=spell.cost;combatCooldowns[index]=now+spell.cooldown*1000;
   const active=activeCharacter();active.rig.position.y=.32;active.rig.rotation.z=index%2?-.12:.12;
+  CombatVFX.magic(active,spell.color||['#74d9ff','#f6a8ff','#82ffb1','#ffe08a'][index%4]);
   setTimeout(()=>{active.rig.position.y=0;active.rig.rotation.z=0},260);
   showToast(`${spell.name} cast · ${spell.cost} mana`);
 }
@@ -769,6 +786,9 @@ function performAttack(){
   }
   combatState.mana-=weapon.cost;combatState.weaponCooldownUntil=now+weapon.cooldown*1000;
   const active=activeCharacter();
+  if(combatState.weaponIndex===0)CombatVFX.gun(active);
+  else if(combatState.weaponIndex===1)CombatVFX.sword(active);
+  else CombatVFX.staff(active);
   active.arms[0].rotation.x=-1.15;active.arms[1].rotation.x=combatState.weaponIndex===1?-1.55:-.75;
   setTimeout(()=>{active.arms[0].rotation.x=0;active.arms[1].rotation.x=0},combatState.weaponIndex===1?330:180);
   showToast(combatState.weaponIndex===0?'Gun fired':combatState.weaponIndex===1?'Sword strike':'Staff pulse');
@@ -1062,11 +1082,11 @@ function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
  const mobile=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+ const ratio=Math.min(window.devicePixelRatio||1,mobile?1.25:1.5);
+ renderer.setPixelRatio(ratio);
  renderer.setSize(width,height,false);
- composer.setPixelRatio(renderer.getPixelRatio());
- composer.setSize(width,height);
- bloomPass.strength=mobile?.32:.38;
+ bloomComposer.setPixelRatio(ratio*.5);
+ bloomComposer.setSize(width,height);
  camera.aspect=width/height;
  const landscape=width>=height;
  camera.fov=landscape?THREE.MathUtils.clamp(54-(camera.aspect-1.0)*3.5,50,54):54;
@@ -1121,6 +1141,79 @@ function animate(){
   updateActionHud(dt);
  }
  if(state.started&&performance.now()-state.lastToast>4200)ui.toast.classList.remove('visible');
- composer.render();
+ renderer.autoClear=true;
+ renderer.render(scene,camera);
+ camera.layers.enable(BLOOM_LAYER);
+ bloomComposer.render();
+ camera.layers.disable(BLOOM_LAYER);
+ bloomCompositeMaterial.uniforms.bloomTexture.value=bloomComposer.renderTarget2.texture;
+ renderer.autoClear=false;
+ renderer.render(bloomCompositeScene,bloomCompositeCamera);
+ renderer.autoClear=true;
 }
-camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);animate();
+camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);
+
+// Standalone, temporary combat effects. These objects never enter the combat or scene state.
+const CombatVFX={
+  effects:[],
+  register(effect){this.effects.push(effect)},
+  origin(character){
+    const point=new THREE.Vector3();
+    character.root.getWorldPosition(point);
+    point.y+=1.45;
+    const forward=new THREE.Vector3(0,0,-1).applyQuaternion(character.root.quaternion);
+    point.addScaledVector(forward,.75);
+    return {point,forward};
+  },
+  addPointLight(point,color,intensity=.9,distance=3){
+    const light=new THREE.PointLight(color,intensity,distance,2);
+    light.position.copy(point);scene.add(light);
+    return light;
+  },
+  dispose(object){
+    scene.remove(object);object.traverse?.(child=>{
+      if(child.geometry)child.geometry.dispose();
+      if(child.material){const materials=Array.isArray(child.material)?child.material:[child.material];materials.forEach(material=>{if(material.map)material.map.dispose();material.dispose()})}
+    });
+  },
+  gun(character){
+    const {point,forward}=this.origin(character),group=new THREE.Group();group.position.copy(point);scene.add(group);
+    const flashMat=new THREE.MeshBasicMaterial({color:'#fff2ad',transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});
+    const flash=new THREE.Mesh(new THREE.SphereGeometry(.11,6,4),flashMat);flash.scale.set(.7,1.1,1.8);group.add(flash);
+    const tracerMat=new THREE.LineBasicMaterial({color:'#ffc45c',transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+    const end=point.clone().addScaledVector(forward,8);const tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([point.clone(),end]),tracerMat);scene.add(tracer);
+    const light=this.addPointLight(point,'#ffb95c',2.4,5);
+    this.register({objects:[group,tracer],light,age:0,life:.09,update(){},flashMat,tracerMat});
+  },
+  sword(character){
+    const {point,forward}=this.origin(character),swing=new THREE.Group();swing.position.copy(point);scene.add(swing);
+    const side=new THREE.Vector3(1,0,0).applyQuaternion(character.root.quaternion);
+    const mat=new THREE.MeshBasicMaterial({color:'#83dfff',transparent:true,opacity:.72,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+    const trail=new THREE.Mesh(new THREE.RingGeometry(.38,.58,.16,1,Math.PI*.05,Math.PI*1.15),mat);trail.position.copy(forward.clone().multiplyScalar(.65)).add(new THREE.Vector3(0,.08,0));trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),forward);trail.rotateOnWorldAxis(side,.35);swing.add(trail);
+    this.register({objects:[swing],age:0,life:.24,update(dt){mat.opacity-=dt*3.2;trail.scale.multiplyScalar(1+dt*2.2)},effects:[mat]});
+  },
+  staff(character){this.magic(character,'#8cecff',false)},
+  magic(character,color,flash=true){
+    const {point,forward}=this.origin(character),burst=new THREE.Group();burst.position.copy(point);scene.add(burst);
+    const count=matchMedia('(pointer: coarse)').matches?7:12;const particles=[],materials=[];
+    for(let i=0;i<count;i++){
+      const mat=new THREE.MeshBasicMaterial({color:i?color:'#ffffff',transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+      const particle=new THREE.Mesh(new THREE.SphereGeometry(.045+Math.random()*.035,5,4),mat);
+      particle.userData.velocity=new THREE.Vector3((Math.random()-.5)*2.8,Math.random()*2.2,(Math.random()-.5)*2.8).addScaledVector(forward,.9);
+      burst.add(particle);particles.push(particle);materials.push(mat);
+    }
+    const light=flash?this.addPointLight(point,color,2.2,4):null;
+    this.register({objects:[burst],light,age:0,life:.38,update(dt){for(let i=0;i<particles.length;i++){const particle=particles[i];particle.position.addScaledVector(particle.userData.velocity,dt);particle.userData.velocity.y-=dt*.85;particle.scale.multiplyScalar(1-dt*.55);materials[i].opacity-=dt*2.5}if(light)light.intensity-=dt*5.8},effects:materials});
+  },
+  update(dt){
+    for(let i=this.effects.length-1;i>=0;i--){
+      const effect=this.effects[i];effect.age+=dt;if(effect.update)effect.update(dt);
+      if(effect.flashMat){effect.flashMat.opacity=Math.max(0,effect.flashMat.opacity-dt*12)}
+      if(effect.tracerMat){effect.tracerMat.opacity=Math.max(0,effect.tracerMat.opacity-dt*12)}
+      if(effect.light)effect.light.intensity=Math.max(0,effect.light.intensity-dt*26);
+      if(effect.age>=effect.life){for(const object of effect.objects)this.dispose(object);if(effect.light)this.dispose(effect.light);effect.effects?.forEach(material=>material.dispose());this.effects.splice(i,1)}
+    }
+  }
+};
+
+animate();
