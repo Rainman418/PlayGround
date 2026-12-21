@@ -435,7 +435,7 @@ const ui={
  title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),characterSelect:document.querySelector('#character-select'),prompt:document.querySelector('#prompt'),
  cinematic:document.querySelector('#cinematic-ui'),skip:document.querySelector('#skip-button'),cinematicFill:document.querySelector('#cinematic-fill'),caption:document.querySelector('#caption'),
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
- chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle'),classEmblem:document.querySelector('#class-emblem'),levelValue:document.querySelector('#level-value'),skillLevel:document.querySelector('#skill-level'),xpValue:document.querySelector('#xp-value'),xpFill:document.querySelector('#xp-fill')
+ chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle'),classEmblem:document.querySelector('#class-emblem'),levelValue:document.querySelector('#level-value'),skillLevel:document.querySelector('#skill-level'),xpValue:document.querySelector('#xp-value'),xpFill:document.querySelector('#xp-fill'),classBadge:document.querySelector('#class-badge'),topClassIcon:document.querySelector('#top-class-icon'),topClassName:document.querySelector('#top-class-name'),topLevelValue:document.querySelector('#top-level-value')
 };
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
 const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
@@ -610,11 +610,11 @@ function setInputMode(mode){
     mode==='keyboard'||mode==='touch'?['E','Esc','X','Y','LB','RB','LT','RT','Esc']:
     ['A','B','X','Y','LB','RB','LT','RT','MENU'];
   if(promptKey)promptKey.textContent=labels[0];
-  document.querySelectorAll('[data-spell-button]').forEach((el,i)=>{el.textContent=labels[i]});
+  document.querySelectorAll('[data-spell-button]').forEach((el,i)=>{el.dataset.padLabel=labels[i]});
   if(controlsHint&&changed){
     if(mode==='playstation'||mode==='xbox'||mode==='generic'){
       controlsHint.innerHTML=`<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>${labels[7]}</span> ATTACK <i>·</i> <span>${labels[0]}</span> JUMP <i>·</i> <span>${labels[1]}</span> DODGE <i>·</i> <span>${labels[8]}</span> PAUSE`;
-    }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>F</span> ATTACK <i>·</i> <span>SPACE</span> JUMP';
+    }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>Q G V</span> SKILLS <i>·</i> <span>SHIFT</span> RUN';
   }
   if(mobileControls)mobileControls.classList.remove('controller-hidden');
 }
@@ -1025,13 +1025,18 @@ function updateMovement(dt){
 }
 const desiredCamera=new THREE.Vector3(),cameraLook=new THREE.Vector3();
 function updateCamera(dt){if(state.cinematic)return;const target=activeCharacter().root.position;desiredCamera.set(target.x+Math.sin(state.yaw)*6.3,target.y+3.2,target.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(target.x-Math.sin(state.yaw)*1.2,target.y+1.25+state.pitch*2,target.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
-function startCinematic(){state.cinematic=true;state.cinematicTime=0;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';try{localStorage.setItem('thePortalState','sky')}catch(_){}}
-function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
+function startCinematic(){
+  if(state.cinematic)return;
+  let cutsceneSeen=false;try{cutsceneSeen=localStorage.getItem('thePortalState')==='sky'}catch(_){}
+  if(cutsceneSeen){showToast('The threshold remembers you');enterSkyRealm();return}
+  state.cinematic=true;state.cinematicTime=0;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';try{localStorage.setItem('thePortalState','sky')}catch(_){}
+}function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
  state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
- ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');
+ ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.prompt.classList.remove('visible');
+ grantXp(350);
 }
 function updateCinematic(dt){
  if(!state.cinematic)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
@@ -1088,6 +1093,7 @@ function finishBarrierCutscene(){
   const target=activeCharacter().root.position;
   camera.position.set(target.x+6.3,4.0,target.z+6.3);camera.lookAt(target.x,1.25,target.z);
   updateTags();
+  grantXp(250);
 }
 function updateBarrierCutscene(dt){
   if(!state.barrierCutscene)return;
@@ -1139,19 +1145,26 @@ window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeView
 if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeViewport);
 function updateActionHud(dt=0){
  const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
- const level=clamp(active.level||1,1,active.levelCap||45);
- const maxHealth=klass.baseHealth+(level-1)*12;
- const maxEnergy=klass.baseEnergy+(level-1)*4;
- active.skillDamage=klass.baseDamage+(level-1)*Math.ceil(klass.baseDamage*.055);
+ const level=levelOf(active);
+ const maxHealth=maxHealthFor(active);
+ const maxEnergy=maxEnergyFor(active);
+ active.skillDamage=skillDamageFor(active);
  combatState.health=Math.min(combatState.health,maxHealth);
  if(state.started&&!state.paused&&!state.cinematic)combatState.mana=Math.min(maxEnergy,combatState.mana+(dt||0)*4.5);
 
  ui.combatHud?.classList.toggle('hidden',!state.started);
+ ui.combatHud?.style.setProperty('--class-color',klass.color);
  if(ui.weaponName)ui.weaponName.textContent=active.classId===0?'REVOLVER':active.classId===1?'DUAL DAGGERS':'WOODEN STAFF';
  if(ui.weaponDetail)ui.weaponDetail.textContent=active.classId===0?`${combatState.ammo} / ${combatState.reserve}`:active.classId===1?'MELEE':'ARCANE';
  if(ui.classEmblem)ui.classEmblem.textContent=`${klass.emblem} ${klass.name}`;
+ if(ui.topClassIcon)ui.topClassIcon.textContent=klass.emblem;
+ if(ui.topClassName)ui.topClassName.textContent=klass.name;
+ if(ui.topLevelValue)ui.topLevelValue.textContent=level;
+ if(ui.classBadge){ui.classBadge.style.setProperty('--class-color',klass.color);ui.classBadge.classList.toggle('hidden',!state.started)}
  if(ui.levelValue)ui.levelValue.textContent=level;
  if(ui.skillLevel)ui.skillLevel.textContent=`LV ${level}`;
+ if(ui.xpValue)ui.xpValue.textContent=level>=active.levelCap?'MAX':`${Math.floor(active.xp||0)}/${xpForNextLevel(level)}`;
+ if(ui.xpFill)ui.xpFill.style.width=`${level>=active.levelCap?100:clamp((active.xp||0)/xpForNextLevel(level)*100,0,100)}%`;
  if(ui.healthValue)ui.healthValue.textContent=Math.ceil(combatState.health);
  if(ui.healthFill)ui.healthFill.style.width=`${clamp(combatState.health/maxHealth*100,0,100)}%`;
  if(ui.manaValue)ui.manaValue.textContent=Math.ceil(combatState.mana);
@@ -1159,16 +1172,26 @@ function updateActionHud(dt=0){
  if(ui.potionCount)ui.potionCount.textContent=`POTIONS ${combatState.potions}`;
  ui.combatHud?.classList.toggle('blocking',combatState.blockHeld);
 
- document.querySelectorAll('#spell-overlay [data-spell-button]').forEach((item,index)=>{
-  const remaining=Math.max(0,(abilities[index+1].cooldownUntil-now)/1000);
+ for(const slot of [1,2,3]){
+  const index=slot-1,remaining=Math.max(0,(abilities[slot].cooldownUntil-now)/1000),total=klass.cooldowns[index];
+  const name=document.querySelector(`#skill-name-${slot}`);if(name)name.textContent=klass.skills[index];
+  const item=document.querySelector(`#spell-overlay [data-spell-button="${index}"]`);
+  if(!item)continue;
+  const glyph=item.querySelector('.skill-glyph');if(glyph)glyph.textContent=klass.icons[index];
+  const small=item.querySelector('[data-cooldown]');if(small)small.textContent=remaining>0?Math.ceil(remaining):'';
   item.classList.toggle('cooling-down',remaining>0);
   item.classList.toggle('unavailable',combatState.mana<klass.costs[index]);
   item.dataset.remaining=remaining>0?Math.ceil(remaining):'';
-  const name=document.querySelector(`#skill-name-${index+1}`);if(name)name.textContent=klass.skills[index];
-  const small=item.parentElement?.querySelector('small[data-cooldown]');if(small)small.textContent=remaining>0?Math.ceil(remaining):'';
- });
+  item.style.setProperty('--cooldown',`${remaining>0?clamp(remaining/total*100,0,100):0}%`);
+  item.setAttribute('aria-label',`${klass.skills[index]} (${slot}) · ${Math.round(skillDamageFor(active))} damage${remaining>0?` · cooldown ${Math.ceil(remaining)}s`:''}`);
+  item.title=`${klass.skills[index]} · key ${slot===1?'Q':slot===2?'G':'V'} · ${Math.round(skillDamageFor(active))} dmg · cost ${klass.costs[index]} · cd ${total}s`;
+ }
 
- for(const slot of [1,2]){const button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]'),ability=abilities[slot],skillIndex=slot-1,remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button){button.classList.toggle('disabled',remaining>0);button.setAttribute('aria-label',klass.skills[skillIndex]);const label=button.querySelector('small');if(label)label.textContent=klass.skills[skillIndex];const short=button.querySelector('span');if(short)short.textContent=klass.skills[skillIndex].toUpperCase().split(' ')[0]}if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
+ for(const slot of [1,2,3]){
+  const button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]'),ability=abilities[slot],skillIndex=slot-1,remaining=Math.max(0,(ability.cooldownUntil-now)/1000);
+  if(button){button.classList.toggle('disabled',remaining>0);button.setAttribute('aria-label',klass.skills[skillIndex]);const label=button.querySelector('small');if(label)label.textContent=klass.skills[skillIndex];const short=button.querySelector('span');if(short)short.textContent=klass.skills[skillIndex].toUpperCase().split(' ')[0]}
+  if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):'';
+ }
  const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',(state.nearPortal||state.nearBarrier)&&!state.cinematic&&state.realm==='forest');
 }
 function animate(){
