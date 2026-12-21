@@ -10,3 +10,42 @@
 @media(max-width:700px){.combat-hud{left:12px;right:12px;bottom:8px;transform:none;justify-content:space-between;font-size:8px}.resource-readout i{width:38px}.spell-overlay.visible{position:absolute;right:8px;bottom:72px;padding:8px;background:#091713dd;border:1px solid #b7d8bd35}.controller-banner{top:64px;right:12px;max-width:calc(100% - 24px);text-align:center}}
 .mobile-controls{touch-action:none}.mobile-controls.controller-hidden{display:none!important}.joystick-base{position:absolute;left:24px;bottom:72px;width:112px;height:112px;border:1px solid #d7e5d03d;border-radius:50%;background:radial-gradient(circle,#8fbfa222 0 38%,#08141155 39% 100%);backdrop-filter:blur(4px)}.joystick-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border:1px solid #dbe8d955;border-radius:50%;background:#a9d4b638;box-shadow:0 4px 18px #0007}.action-cluster{position:absolute;right:18px;bottom:28px;width:194px;height:205px}.touch-action{position:absolute;border:1px solid #dfe7d44d;border-radius:50%;background:#0b1713cc;box-shadow:0 5px 16px #0007;font:700 11px 'DM Mono',monospace;letter-spacing:.02em;touch-action:none;user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center}.touch-action:active,.touch-action.pressed{background:#a8d8b755;transform:scale(.96)}.touch-action small{font-size:8px;margin-top:2px}.touch-action.attack{right:0;bottom:0;width:76px;height:76px}.touch-action.jump-dodge{right:82px;bottom:18px;width:68px;height:68px}.touch-action.interact{right:112px;bottom:92px;width:62px;height:62px;opacity:0;pointer-events:none}.touch-action.interact.visible{opacity:1;pointer-events:auto}.touch-action.ability{width:54px;height:54px}.touch-action.ability-1{right:44px;bottom:138px}.touch-action.ability-2{right:-2px;bottom:104px}.touch-action.switch{left:-78px;bottom:7px;width:66px;height:66px}.touch-action.switch span{font-size:8px}.touch-action.ability.disabled{filter:grayscale(1);opacity:.48}.touch-action .cooldown{position:absolute;font-size:14px;font-style:normal}.touch-action:not(.disabled) .cooldown:empty{display:none}
 @media(max-width:700px){.topbar{padding:18px 5vw}.chapter{font-size:8px;letter-spacing:.1em}.brand{font-size:9px}.icon-button{padding:7px}.icon-button span{display:none}.mission{top:18%;left:5vw;width:185px}.mission-title{font-size:16px}.location{left:5vw;bottom:18px;font-size:8px}.controls-hint{display:none}.mobile-controls{display:flex}.title-copy{margin-left:9vw;margin-top:-5vh}.title-copy h1{font-size:74px}.title-copy p{font-size:13px}.title-foot{margin-top:35px;font-size:7px}.title-scroll{bottom:25px}.cinematic-caption{font-size:16px;bottom:14%;white-space:normal;width:90%;justify-content:center;text-align:center}.arrival-card{padding:25px 16px}.arrival-card h2{font-size:42px}}
+
+/* Class progression HUD, top class badge, and bottom-right circular skill buttons */
+.toast.visible{opacity:1;transform:translate(-50%,0)}
+.class-badge{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--class-color,#d7b86a);border-radius:999px;background:#081713d9;color:#f2ecdc;font:10px 'DM Mono',monospace;letter-spacing:.12em;box-shadow:0 0 16px #0006}
+.class-badge #top-class-icon{color:var(--class-color,#d7b86a);font-size:14px;line-height:1}
+.class-badge .class-level{color:var(--class-color,#d7b86a);font-weight:700}
+.class-badge .class-level b{font-weight:700}
+.combat-hud{--class-color:#d7b86a;left:0;right:0;margin-left:auto;margin-right:auto;width:max-content;transform:none}
+.resource-readout i.xp-track{width:42px;background:#dbe7d326}
+.resource-readout i.xp-track em{background:var(--class-color,#d7b86a)}
+.spell-overlay{display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:fixed;right:22px;bottom:70px;z-index:16;pointer-events:auto;padding:8px 10px;border:1px solid var(--class-color,#d7b86a);border-radius:12px;background:#081713d9;backdrop-filter:blur(6px)}
+.spell-overlay .hud-kicker{font-size:8px;letter-spacing:.18em;color:#c9d6c4}
+.spell-overlay .skill-row{display:flex;gap:12px;align-items:flex-start}
+.spell-overlay .skill-slot{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px}
+.spell-overlay [data-spell-button]{position:relative;display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid var(--class-color,#d7b86a);background:radial-gradient(circle at 35% 30%,#18251f,#081210);color:var(--class-color,#d7b86a);cursor:pointer;box-shadow:0 0 14px #0007,inset 0 0 12px #ffffff10;transition:transform .12s,filter .15s,opacity .15s}
+.spell-overlay [data-spell-button]:hover{transform:scale(1.06)}
+.spell-overlay .skill-glyph{font-size:18px;line-height:1;font-weight:400;color:var(--class-color,#d7b86a);pointer-events:none}
+.spell-overlay .skill-timer{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;text-shadow:0 1px 6px #000;pointer-events:none}
+.spell-overlay [data-spell-button].cooling-down{border-style:dashed;filter:saturate(.55);opacity:.82}
+.spell-overlay [data-spell-button].cooling-down .skill-glyph{opacity:.16}
+.spell-overlay [data-spell-button].cooling-down .skill-timer:not(:empty){background:radial-gradient(circle,#081210ee 45%,transparent 70%)}
+.spell-overlay [data-spell-button].unavailable{opacity:.42;filter:grayscale(.7)}
+.spell-overlay .skill-name{font:7px 'DM Mono',monospace;letter-spacing:.04em;text-transform:uppercase;color:#dfe7d8;text-align:center;line-height:1.2;pointer-events:none}
+.touch-action.ability-3{right:108px;bottom:148px}
+.touch-action{pointer-events:auto}
+@media(max-width:700px){
+ .combat-hud{left:12px;right:12px;margin:0;width:auto;flex-wrap:wrap;row-gap:4px}
+ .resource-readout{flex-wrap:wrap;gap:5px}
+ .resource-readout i.xp-track{width:30px}
+ .spell-overlay{right:10px;bottom:318px;padding:6px 8px;gap:4px}
+ .spell-overlay .hud-kicker{display:none}
+ .spell-overlay .skill-row{gap:8px}
+ .spell-overlay .skill-slot{width:54px}
+ .spell-overlay [data-spell-button]{width:40px;height:40px}
+ .spell-overlay .skill-glyph{font-size:16px}
+ .spell-overlay .skill-name{font-size:6px}
+ .class-badge{padding:4px 9px;font-size:8px;gap:5px}
+ .class-badge #top-class-icon{font-size:12px}
+}

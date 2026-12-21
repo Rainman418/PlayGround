@@ -17,6 +17,7 @@
     <div class="vignette"></div>
     <header class="topbar">
       <div class="brand"><span class="brand-mark">✳</span> <span>THE PORTAL</span></div>
+      <div id="class-badge" class="class-badge hidden" aria-label="Active class"><span id="top-class-icon">◆</span><span id="top-class-name">RANGER</span><span class="class-level">Lv. <b id="top-level-value">1</b></span></div>
       <div class="chapter"><span class="chapter-dot"></span><span id="chapter-name">THE WHISPERING WOODS</span></div>
       <button id="sound-toggle" class="icon-button" aria-label="Toggle sound">♫ <span>SOUND</span></button>
     </header>
@@ -28,13 +29,17 @@
     </section>
     <div class="location"><span class="location-icon">⌖</span><span id="location-name">MOSSGLEN FOREST</span><span class="location-sep">/</span><span id="location-sub">NORTH TRAIL</span></div>
     <div id="prompt" class="prompt"><span class="keycap">E</span><span>Investigate the portal</span></div>
-    <div class="controls-hint"><span>W A S D</span> MOVE <i>·</i> <span>MOUSE</span> LOOK <i>·</i> <span>SHIFT</span> RUN</div>
+    <div class="controls-hint"><span>W A S D</span> MOVE <i>·</i> <span>Q G V</span> SKILLS <i>·</i> <span>SHIFT</span> RUN</div>
     <section id="combat-hud" class="combat-hud hidden" aria-label="Combat status">
-      <div class="weapon-readout"><span class="hud-kicker" id="class-emblem">◆ RANGER</span><strong id="weapon-name">GUN</strong><span id="weapon-detail">12 / 48</span></div>
-      <div class="resource-readout"><span>LEVEL <b id="level-value">1</b></span><span>HEALTH <b id="health-value">100</b></span><i><em id="health-fill"></em></i><span>ENERGY <b id="mana-value">100</b></span><i><em id="mana-fill"></em></i><span id="potion-count">POTIONS 3</span></div>
+      <div class="weapon-readout"><span class="hud-kicker" id="class-emblem">◆ RANGER</span><strong id="weapon-name">REVOLVER</strong><span id="weapon-detail">12 / 48</span></div>
+      <div class="resource-readout"><span>LEVEL <b id="level-value">1</b></span><span>XP <b id="xp-value">0/38</b></span><i class="xp-track"><em id="xp-fill"></em></i><span>HEALTH <b id="health-value">120</b></span><i><em id="health-fill"></em></i><span>ENERGY <b id="mana-value">90</b></span><i><em id="mana-fill"></em></i><span id="potion-count">POTIONS 3</span></div>
       <div id="spell-overlay" class="spell-overlay" aria-label="Class skills">
         <span class="hud-kicker">CLASS SKILLS · <span id="skill-level">LV 1</span></span>
-        <div><b><i data-spell-button="0">1</i><span id="skill-name-1">Snipe Shot</span><small data-cooldown="spell0"></small></b><b><i data-spell-button="1">2</i><span id="skill-name-2">Piercing Round</span><small data-cooldown="spell1"></small></b><b><i data-spell-button="2">3</i><span id="skill-name-3">Combat Roll</span><small data-cooldown="spell2"></small></b></div>
+        <div class="skill-row">
+          <div class="skill-slot"><button type="button" class="skill-circle" data-spell-button="0" aria-label="Precision Shot"><b class="skill-glyph" aria-hidden="true">◎</b><small class="skill-timer" data-cooldown="spell0"></small></button><span class="skill-name" id="skill-name-1">Precision Shot</span></div>
+          <div class="skill-slot"><button type="button" class="skill-circle" data-spell-button="1" aria-label="Piercing Round"><b class="skill-glyph" aria-hidden="true">➶</b><small class="skill-timer" data-cooldown="spell1"></small></button><span class="skill-name" id="skill-name-2">Piercing Round</span></div>
+          <div class="skill-slot"><button type="button" class="skill-circle" data-spell-button="2" aria-label="Tactical Roll"><b class="skill-glyph" aria-hidden="true">↻</b><small class="skill-timer" data-cooldown="spell2"></small></button><span class="skill-name" id="skill-name-3">Tactical Roll</span></div>
+        </div>
       </div>
     </section>
     <div id="aim-reticle" class="aim-reticle hidden" aria-hidden="true">＋</div>
@@ -85,8 +90,9 @@
         <button class="touch-action attack" data-touch="attack" aria-label="Primary attack"><span>ATTACK</span></button>
         <button class="touch-action jump-dodge" data-touch="dodge" aria-label="Jump or dodge"><span>JUMP</span><small>/ DODGE</small></button>
         <button class="touch-action interact" data-touch="interact" aria-label="Interact"><span>INTERACT</span></button>
-        <button class="touch-action ability ability-1" data-touch="ability1" aria-label="Class skill 1"><span id="touch-skill-1">SNIPER</span><small>Snipe Shot</small><b class="cooldown" data-cooldown="1"></b></button>
-        <button class="touch-action ability ability-2" data-touch="ability2" aria-label="Class skill 2"><span id="touch-skill-2">PIERCING</span><small>Piercing Round</small><b class="cooldown" data-cooldown="2"></b></button>
+        <button class="touch-action ability ability-1" data-touch="ability1" aria-label="Precision Shot"><span id="touch-skill-1">PRECISION</span><small>Precision Shot</small><b class="cooldown" data-cooldown="1"></b></button>
+        <button class="touch-action ability ability-2" data-touch="ability2" aria-label="Piercing Round"><span id="touch-skill-2">PIERCING</span><small>Piercing Round</small><b class="cooldown" data-cooldown="2"></b></button>
+        <button class="touch-action ability ability-3" data-touch="ability3" aria-label="Tactical Roll"><span id="touch-skill-3">TACTICAL</span><small>Tactical Roll</small><b class="cooldown" data-cooldown="3"></b></button>
         <button class="touch-action switch" data-touch="switch" aria-label="Switch character"><span id="switch-character-name">JACKSON</span><small>SWITCH</small></button>
       </div>
     </div>
