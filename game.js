@@ -15,6 +15,7 @@ renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 
 const bloomComposer = new EffectComposer(renderer);
 bloomComposer.renderToScreen = false;
@@ -35,7 +36,6 @@ finalComposer.addPass(finalOutputPass);
 const bloomTargets=[];
 const darkMaterial=new THREE.MeshBasicMaterial({color:'#000000'});
 const emissiveMask=new Set();
-const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
