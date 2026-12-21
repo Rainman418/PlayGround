@@ -190,7 +190,26 @@ function makeCharacter(name,coat,hair,accent){
  const headPivot=new THREE.Group();headPivot.position.copy(head.position);rig.remove(head);rig.add(headPivot);head.position.set(0,0,0);headPivot.add(head);
  const weaponPivot=new THREE.Group();weaponPivot.position.set(0,0,0);arms[1].add(weaponPivot);
 
- // The party begins unarmed and without magical or lantern equipment.
+ // Class-specific visual equipment.
+ if(jackson){
+  const lantern=makeMesh(new THREE.BoxGeometry(.16,.21,.12),mat('#b97832',.72,{emissive:'#ff9a36',emissiveIntensity:1.4}),rig);lantern.position.set(.48,.92,.30);setShadow(lantern);
+  const lanternLight=new THREE.PointLight('#ff9a36',2.2,3.5,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
+  const revolver=makeMesh(new THREE.BoxGeometry(.10,.10,.38),mat('#5f5b50',.45,.38,{metalness:.65}),weaponPivot);revolver.position.set(0,-.10,-.38);revolver.rotation.x=.15;setShadow(revolver);
+  const barrel=makeMesh(new THREE.CylinderGeometry(.035,.035,.30,8),mat('#343430',.4,.32,{metalness:.7}),weaponPivot);barrel.position.set(0,-.08,-.68);barrel.rotation.x=Math.PI/2;
+ }
+ if(james){
+  const lantern=makeMesh(new THREE.BoxGeometry(.14,.18,.10),mat('#386a9a',.72,{emissive:'#55aaff',emissiveIntensity:1.6}),rig);lantern.position.set(.42,.67,.33);setShadow(lantern);
+  const lanternLight=new THREE.PointLight('#55aaff',2.2,3.5,2);lanternLight.position.copy(lantern.position);rig.add(lanternLight);
+  for(const side of [-1,1]){const dagger=makeMesh(new THREE.BoxGeometry(.045,.045,.38),mat('#75818a',.38,.25,{metalness:.8}),arms[side===-1?0:1]);dagger.position.set(0,-.48,-.16);dagger.rotation.x=.35;setShadow(dagger)}
+ }
+ if(sarah){
+  const sash=makeMesh(new THREE.TorusGeometry(.36,.035,6,18,Math.PI*1.55),mat('#b43b35',.72),rig);sash.position.set(0,.86,.05);sash.rotation.set(Math.PI/2,.15,.65);setShadow(sash,false);
+  for(const side of [-1,1]){const bottle=makeMesh(new THREE.CylinderGeometry(.055,.065,.16,8),mat(side<0?'#5f86bb':'#c05c45',.32,.18,{emissive:side<0?'#315d99':'#9c3f2c',emissiveIntensity:.8}),rig);bottle.position.set(side*.33,1.15,.34);setShadow(bottle)}
+  const staff=new THREE.Group();staff.position.set(.08,-.48,-.18);weaponPivot.add(staff);
+  const shaft=makeMesh(new THREE.CylinderGeometry(.025,.032,.82,8),mat('#4d3428',.75),staff);shaft.position.y=-.38;setShadow(shaft);
+  const crystal=makeMesh(new THREE.OctahedronGeometry(.11,0),mat('#9a70ff',.38,.12,{emissive:'#7040ff',emissiveIntensity:2.2}),staff);crystal.position.y=.05;setShadow(crystal);
+ }
+
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
  return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat,headPivot,weaponPivot,pose:{attack:0,spell:0,impact:0},baseRigY:0};
@@ -416,15 +435,21 @@ const ui={
  title:document.querySelector('#title-screen'),start:document.querySelector('#start-button'),characterSelect:document.querySelector('#character-select'),prompt:document.querySelector('#prompt'),
  cinematic:document.querySelector('#cinematic-ui'),skip:document.querySelector('#skip-button'),cinematicFill:document.querySelector('#cinematic-fill'),caption:document.querySelector('#caption'),
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
- chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle')
+ chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle'),classEmblem:document.querySelector('#class-emblem'),levelValue:document.querySelector('#level-value'),skillLevel:document.querySelector('#skill-level')
 };
 const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
 const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
 let activeCharacterIndex=0;
-const abilities={1:{discovered:false,cooldownUntil:0,duration:8},2:{discovered:false,cooldownUntil:0,duration:12}};
-const combatState={weaponIndex:0,health:100,mana:100,potions:3,ammo:12,reserve:48,weaponCooldownUntil:0,blockHeld:false,aiming:false};
+const classData=[
+ {name:'RANGER',emblem:'◆',color:'#d7b86a',baseHealth:120,baseEnergy:90,baseDamage:18,skills:['Snipe Shot','Piercing Round','Combat Roll'],cooldowns:[5,8,6],costs:[12,16,0]},
+ {name:'ASSASSIN',emblem:'✦',color:'#9a79d4',baseHealth:100,baseEnergy:110,baseDamage:22,skills:['Shadow Blink','Twin Cross Slash','Smoke Shroud'],cooldowns:[7,9,10],costs:[14,18,12]},
+ {name:'MAGE',emblem:'✧',color:'#c17fe8',baseHealth:90,baseEnergy:140,baseDamage:26,skills:['Arcane Orb','Starburst','Astral Nova'],cooldowns:[5,9,14],costs:[10,22,32]}
+];
+party.forEach((c,i)=>{c.level=1;c.levelCap=45;c.classId=i;c.skillDamage=classData[i].baseDamage});
+const abilities={1:{discovered:true,cooldownUntil:0,duration:8},2:{discovered:true,cooldownUntil:0,duration:12}};
+const combatState={weaponIndex:0,health:120,mana:100,potions:3,ammo:12,reserve:48,weaponCooldownUntil:0,blockHeld:false,aiming:false};
 const weapons=[{name:'GUN',cost:0,cooldown:.22},{name:'SWORD',cost:0,cooldown:.48},{name:'MAGIC STAFF',cost:6,cooldown:.72}];
-const quickSpells=[{name:'ARC',cost:8,cooldown:4},{name:'WARD',cost:12,cooldown:7},{name:'BURST',cost:18,cooldown:9},{name:'BLINK',cost:10,cooldown:6}];
+const quickSpells=[{name:'Snipe Shot',cost:12,cooldown:5},{name:'Piercing Round',cost:16,cooldown:8},{name:'Combat Roll',cost:0,cooldown:6}];
 const combatCooldowns=quickSpells.map(()=>0);
 const activeCharacter=()=>party[activeCharacterIndex];
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
@@ -669,14 +694,22 @@ function performInteract(){
   else showToast('Nothing to interact with here');
 }
 function useAbility(slot){
-  const ability=abilities[slot],now=performance.now();
-  if(!ability.discovered){showToast('Ability undiscovered — explore the realm');return}
+  const now=performance.now(),ability=abilities[slot];
   if(now<ability.cooldownUntil)return;
-  ability.cooldownUntil=now+ability.duration*1000;
-  const active=activeCharacter();
-  active.rig.position.y=.3;
-  setTimeout(()=>{active.rig.position.y=0},220);
-  showToast(`${active.name} · Ability ${slot}`);
+  const active=activeCharacter(),klass=classData[active.classId],skillIndex=slot-1;
+  const cost=klass.costs[skillIndex];
+  if(combatState.mana<cost){showToast(`Not enough energy for ${klass.skills[skillIndex]}`);return}
+  combatState.mana-=cost;
+  ability.cooldownUntil=now+klass.cooldowns[skillIndex]*1000;
+  ability.discovered=true;
+  active.rig.position.y=active.classId===2?-.05:.3;
+  setTimeout(()=>{active.rig.position.y=0},240);
+  active.pose.spell=1;
+  const color=active.classId===0?'#ffad48':active.classId===1?'#8e63ff':'#cf78ff';
+  reusableSpellLight.position.set(active.root.position.x,active.root.position.y+1.35,active.root.position.z-.25);
+  reusableSpellLight.color.set(color);reusableSpellLight.intensity=11;reusableSpellLight.visible=true;
+  launchCombatEffects('spell',skillIndex);
+  showToast(`${klass.skills[skillIndex]} · ${Math.round(klass.baseDamage*(1+(active.level-1)*.055))} damage`);
 }
 function reloadWeapon(){
   if(combatState.weaponIndex!==0)return;
@@ -686,8 +719,9 @@ function reloadWeapon(){
 }
 function healPlayer(){
   if(combatState.potions<=0){showToast('No potions remaining');return}
-  if(combatState.health>=100){showToast('Health already full');return}
-  combatState.potions--;combatState.health=Math.min(100,combatState.health+35);showToast('Potion used · +35 health');
+  const active=activeCharacter(),klass=classData[active.classId],level=clamp(active.level||1,1,active.levelCap||45),maxHealth=klass.baseHealth+(level-1)*12;
+  if(combatState.health>=maxHealth){showToast('Health already full');return}
+  combatState.potions--;combatState.health=Math.min(maxHealth,combatState.health+35);showToast('Potion used · +35 health');
 }
 function equipWeapon(index){
   combatState.weaponIndex=(index+weapons.length)%weapons.length;
@@ -724,14 +758,15 @@ function updateCombatEffects(dt,elapsed){
   for(const item of combatEffectPools.swordArcs){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.mesh.rotation.z+=dt*5;item.mesh.scale.setScalar(1+(.34-item.life)*2.8);item.mesh.material.opacity=clamp(item.life*2.4,0,.82)}
 }
 function castQuickSpell(index){
-  const now=performance.now(),spell=quickSpells[index];
-  if(combatCooldowns[index]>now){showToast(`${spell.name} cooling down`);return}
-  if(combatState.mana<spell.cost){showToast(`Not enough mana for ${spell.name}`);return}
-  combatState.mana-=spell.cost;combatCooldowns[index]=now+spell.cooldown*1000;
-  const active=activeCharacter();active.pose.spell=Math.max(active.pose.spell,1);active.pose.attack=0;
+  const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
+  const name=klass.skills[index],cost=klass.costs[index],cooldown=klass.cooldowns[index];
+  if(combatCooldowns[index]>now){showToast(`${name} cooling down`);return}
+  if(combatState.mana<cost){showToast(`Not enough energy for ${name}`);return}
+  combatState.mana-=cost;combatCooldowns[index]=now+cooldown*1000;
+  active.pose.spell=Math.max(active.pose.spell,1);active.pose.attack=0;
   active.rig.rotation.z=index%2?-.12:.12;
   launchCombatEffects('spell',index);
-  showToast(`${spell.name} cast · ${spell.cost} mana`);
+  showToast(`${name} cast · ${cost} energy`);
 }
 function performAttack(){
   const now=performance.now(),weapon=weapons[combatState.weaponIndex];
@@ -1067,27 +1102,37 @@ window.addEventListener('resize',resizeViewport);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeViewport));
 if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeViewport);
 function updateActionHud(dt=0){
- const now=performance.now();
- if(state.started&&!state.paused&&!state.cinematic)combatState.mana=Math.min(100,combatState.mana+(dt||0)*3.5);
+ const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
+ const level=clamp(active.level||1,1,active.levelCap||45);
+ const maxHealth=klass.baseHealth+(level-1)*12;
+ const maxEnergy=klass.baseEnergy+(level-1)*4;
+ active.skillDamage=klass.baseDamage+(level-1)*Math.ceil(klass.baseDamage*.055);
+ combatState.health=Math.min(combatState.health,maxHealth);
+ if(state.started&&!state.paused&&!state.cinematic)combatState.mana=Math.min(maxEnergy,combatState.mana+(dt||0)*4.5);
 
  ui.combatHud?.classList.toggle('hidden',!state.started);
- if(ui.weaponName)ui.weaponName.textContent=weapons[combatState.weaponIndex].name;
- if(ui.weaponDetail)ui.weaponDetail.textContent=combatState.weaponIndex===0?`${combatState.ammo} / ${combatState.reserve}`:combatState.weaponIndex===1?'MELEE':'STAFF';
+ if(ui.weaponName)ui.weaponName.textContent=active.classId===0?'REVOLVER':active.classId===1?'DUAL DAGGERS':'WOODEN STAFF';
+ if(ui.weaponDetail)ui.weaponDetail.textContent=active.classId===0?`${combatState.ammo} / ${combatState.reserve}`:active.classId===1?'MELEE':'ARCANE';
+ if(ui.classEmblem)ui.classEmblem.textContent=`${klass.emblem} ${klass.name}`;
+ if(ui.levelValue)ui.levelValue.textContent=level;
+ if(ui.skillLevel)ui.skillLevel.textContent=`LV ${level}`;
  if(ui.healthValue)ui.healthValue.textContent=Math.ceil(combatState.health);
- if(ui.healthFill)ui.healthFill.style.width=`${clamp(combatState.health,0,100)}%`;
+ if(ui.healthFill)ui.healthFill.style.width=`${clamp(combatState.health/maxHealth*100,0,100)}%`;
  if(ui.manaValue)ui.manaValue.textContent=Math.ceil(combatState.mana);
- if(ui.manaFill)ui.manaFill.style.width=`${clamp(combatState.mana,0,100)}%`;
+ if(ui.manaFill)ui.manaFill.style.width=`${clamp(combatState.mana/maxEnergy*100,0,100)}%`;
  if(ui.potionCount)ui.potionCount.textContent=`POTIONS ${combatState.potions}`;
  ui.combatHud?.classList.toggle('blocking',combatState.blockHeld);
 
  document.querySelectorAll('#spell-overlay [data-spell-button]').forEach((item,index)=>{
   const remaining=Math.max(0,(combatCooldowns[index]-now)/1000);
   item.classList.toggle('cooling-down',remaining>0);
-  item.classList.toggle('unavailable',combatState.mana<quickSpells[index].cost);
+  item.classList.toggle('unavailable',combatState.mana<klass.costs[index]);
   item.dataset.remaining=remaining>0?Math.ceil(remaining):'';
+  const name=document.querySelector(`#skill-name-${index+1}`);if(name)name.textContent=klass.skills[index];
+  const small=item.parentElement?.querySelector('small[data-cooldown]');if(small)small.textContent=remaining>0?Math.ceil(remaining):'';
  });
 
- for(const slot of [1,2]){const ability=abilities[slot],button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]');const remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button){button.classList.toggle('disabled',!ability.discovered||remaining>0);if(!ability.discovered)button.setAttribute('aria-label',`Ability ${slot} locked`)}if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
+ for(const slot of [1,2]){const button=document.querySelector(`[data-touch="ability${slot}"]`),cooldown=button?.querySelector('[data-cooldown]'),ability=abilities[slot],skillIndex=slot-1,remaining=Math.max(0,(ability.cooldownUntil-now)/1000);if(button){button.classList.toggle('disabled',remaining>0);button.setAttribute('aria-label',klass.skills[skillIndex]);const label=button.querySelector('small');if(label)label.textContent=klass.skills[skillIndex];const short=button.querySelector('span');if(short)short.textContent=klass.skills[skillIndex].toUpperCase().split(' ')[0]}if(cooldown)cooldown.textContent=remaining>0?Math.ceil(remaining):''}
  const interact=document.querySelector('[data-touch="interact"]');if(interact)interact.classList.toggle('visible',(state.nearPortal||state.nearBarrier)&&!state.cinematic&&state.realm==='forest');
 }
 function animate(){
