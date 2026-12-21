@@ -1124,5 +1124,5 @@ function animate(){
 
  finalComposer.render();
 }
-camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);window.__dbg={renderer,scene,camera,state,party,player,forest,skyWorld,path,keys,gamepadState,ui,setInputMode,bloomComposer,finalComposer,bloomPass,bloomCompositePass,finalOutputPass,magicalForest};
+camera.position.set(0,4.1,60.3);camera.lookAt(0,1.2,-72);
 animate();
