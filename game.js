@@ -939,7 +939,10 @@ function makeIsland(parent,x,z,r,scale=1){
  for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*segments+i,b=j*segments+(i+1)%segments,c=(j+1)*segments+i,d=(j+1)*segments+(i+1)%segments;indices.push(a,c,b,b,c,d)}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
  const top=makeMesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94}),group);top.receiveShadow=true;top.castShadow=true;
- const underside=makeMesh(new THREE.SphereGeometry(r*.78,32,20),mat('#3a4541',1),group);underside.position.y=-4.5;underside.scale.set(scale,5.5,scale);underside.castShadow=true;underside.receiveShadow=true;
+ const undersideRadius=r*.78,undersideDepth=undersideRadius*scale*.55;
+ const underside=makeMesh(new THREE.SphereGeometry(undersideRadius,32,20),mat('#3a4541',1),group);
+ underside.scale.set(scale,undersideDepth/undersideRadius,scale);underside.position.y=-undersideDepth+.08;
+ underside.castShadow=true;underside.receiveShadow=true;
  return group;
 }
 const mainIsland=makeIsland(skyWorld,0,0,28);
@@ -1277,7 +1280,7 @@ const portalThemeSnapshot=[];
   const list=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
   for(const material of list){
    if(seen.has(material)||!material.color)continue;seen.add(material);
-   portalThemeSnapshot.push({kind:'material',material,color:material.color.clone(),emissive:material.emissive?material.emissive.clone():null});
+   portalThemeSnapshot.push({kind:'material',material,color:material.color.clone(),emissive:material.emissive?material.emissive.clone():null,emissiveIntensity:material.emissiveIntensity});
   }
  });
 }
@@ -1308,7 +1311,7 @@ function restorePortalGameplayTheme(){
  portalFace.material=portalShader;
  for(const entry of portalThemeSnapshot){
   if(entry.kind==='light'){entry.light.color.copy(entry.color);entry.light.intensity=entry.intensity}
-  else{entry.material.color.copy(entry.color);if(entry.emissive)entry.material.emissive.copy(entry.emissive)}
+  else{entry.material.color.copy(entry.color);if(entry.emissive)entry.material.emissive.copy(entry.emissive);if(Number.isFinite(entry.emissiveIntensity))entry.material.emissiveIntensity=entry.emissiveIntensity}
  }
 }
 const menuCameraPos=V(-5.3,4.25,42),menuCameraLook=V(4.6,4.5,-20),menuPortraitLook=V(12.4,4.05,-20);
@@ -2200,9 +2203,14 @@ ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(button=>butto
   ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(b=>b.classList.toggle('selected-mode',b===button));
 }));
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
-ui.skip.addEventListener('click',finishCinematic);
+ui.skip.addEventListener('click',()=>{if(state.barrierCutscene)finishBarrierCutscene();else finishCinematic()});
 ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering')});
-ui.playAgain.addEventListener('click',()=>{try{localStorage.removeItem('thePortalState')}catch(_){}location.reload()});
+ui.playAgain.addEventListener('click',()=>{
+ if(saveTimer){clearTimeout(saveTimer);saveTimer=0}
+ menuMode=true;state.started=false;state.cinematic=false;
+ try{localStorage.removeItem(SAVE_KEY)}catch(_){}
+ location.reload();
+});
 ui.sound.addEventListener('click',()=>{
  state.muted=!state.muted;
  gameSettings.muted=state.muted;
@@ -2351,7 +2359,7 @@ function updateMovement(dt){
  const length=Math.hypot(dx,dz)||1,active=activeCharacter();
  const previousX=active.root.position.x,previousZ=active.root.position.z;
  active.root.position.x+=dx/length*speed*dt;active.root.position.z+=dz/length*speed*dt;
- if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,54)}
+ if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-77,54)}
  else if(!skyWalkable(active.root.position.x,active.root.position.z)){active.root.position.x=previousX;active.root.position.z=previousZ}
  syncActiveCharacterPosition();
  const moveAngle=Math.atan2(dx,dz),faceAngle=moveAngle+Math.PI;
@@ -2408,8 +2416,9 @@ function updateSkyCompletion(){
  const pos=activeCharacter().root.position;
  if(Math.hypot(pos.x-4,pos.z+66)<7.6)completeChapter();
 }
+// Only the forest portal cinematic owns the shared cutscene clock.
 function updateCinematic(dt){
- if(!state.cinematic)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
+ if(!state.cinematic||state.barrierCutscene)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
  const ci=t<7?0:t<14?1:t<21?2:3;ui.caption.textContent=cinematicCaptions[ci];document.querySelector('#scene-number').textContent=`${String(ci+1).padStart(2,'0')} — 04`;
  portalShader.uniforms.uTime.value=t;portalRig.scale.setScalar(portalBaseScale*(1+Math.sin(t*4)*.04));portalLight.intensity=9+Math.sin(t*5)*3;
  const vortexCenter=portalRig.position.clone().add(V(0,portalLift*portalBaseScale,0));
