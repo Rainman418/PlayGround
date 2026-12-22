@@ -49,3 +49,17 @@
  .class-badge{padding:4px 9px;font-size:8px;gap:5px}
  .class-badge #top-class-icon{font-size:12px}
 }
+.character-tag{position:absolute;top:0;left:0;z-index:4;pointer-events:none;user-select:none;white-space:nowrap;font:500 9px 'DM Mono',monospace;letter-spacing:.14em;color:#e6ecdf;text-shadow:0 1px 4px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.7);padding:3px 8px;border:1px solid rgba(214,232,216,.22);background:rgba(7,18,15,.58);backdrop-filter:blur(4px);opacity:0;will-change:transform,opacity;transition:opacity .25s ease,color .25s ease,border-color .25s ease}
+.character-tag.active-character{color:#e9f5e6;border-color:rgba(169,229,196,.62);box-shadow:0 0 14px rgba(120,220,175,.18)}
+@media(max-width:700px){.character-tag{font-size:7px;padding:2px 6px;letter-spacing:.1em}}
+/* Keep touch controls reachable on coarse-pointer devices regardless of landscape width. */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .mobile-controls{display:flex}
+  .controls-hint{display:none}
+}
+/* On wide touch layouts the touch cluster already carries the three cooldown skills. */
+@media (pointer: coarse) and (min-width: 701px), (any-pointer: coarse) and (min-width: 701px) {
+  .spell-overlay{display:none!important}
+}
+.joystick-base{pointer-events:auto;touch-action:none}
+#mobile-controls:not(.playing){display:none!important}
