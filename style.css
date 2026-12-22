@@ -63,3 +63,10 @@
 }
 .joystick-base{pointer-events:auto;touch-action:none}
 #mobile-controls:not(.playing){display:none!important}
+/* Floating combat damage numbers (PS3-style impact feedback). */
+#damage-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.damage-number{position:absolute;top:0;left:0;will-change:transform,opacity;font:700 20px 'DM Mono',monospace;letter-spacing:.02em;color:#fff6e0;text-shadow:0 1px 0 #5a3a12,0 2px 8px rgba(0,0,0,.85);opacity:0;transition:opacity .06s linear}
+.damage-number.gun{color:#ffe1a3;text-shadow:0 1px 0 #6a4310,0 2px 8px rgba(0,0,0,.85)}
+.damage-number.melee{color:#e3c6ff;text-shadow:0 1px 0 #3d1c6e,0 2px 9px rgba(0,0,0,.85)}
+.damage-number.spell{color:#d59bff;text-shadow:0 1px 0 #3a1363,0 0 12px rgba(160,80,255,.55),0 2px 8px rgba(0,0,0,.8)}
+@media(max-width:700px){.damage-number{font-size:15px}}
