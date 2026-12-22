@@ -241,6 +241,123 @@ function mergeRigParts(group){
  }
 }
 const staffCrystalMeshes=[];
+// -----------------------------------------------------------------------------
+// Hero weapons.  Every weapon stays inside the existing hand pivots so outfits,
+// map art, HUD, progression and gameplay values are untouched.
+// -----------------------------------------------------------------------------
+function makeCurvedBladeGeometry(){
+ const shape=new THREE.Shape();
+ shape.moveTo(0,.02);
+ shape.bezierCurveTo(.055,-.08,.082,-.2,.042,-.34);
+ shape.lineTo(.014,-.405);
+ shape.bezierCurveTo(-.01,-.29,-.02,-.16,-.018,-.02);
+ shape.lineTo(0,.02);
+ const geo=new THREE.ExtrudeGeometry(shape,{depth:.014,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2,steps:1,curveSegments:10});
+ geo.translate(0,0,-.007);geo.computeVertexNormals();return geo;
+}
+function makeCurvedBladeEdgeGeometry(){
+ const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(.018,-.04,.008),new THREE.Vector3(.056,-.15,.008),new THREE.Vector3(.044,-.29,.008),new THREE.Vector3(.014,-.395,.008)]);
+ return new THREE.TubeGeometry(curve,12,.0045,4,false);
+}
+function buildRevolver(parent,mats){
+ const group=new THREE.Group();parent.add(group);
+ const {steel,darkSteel,brass,wood,glow}=mats;
+ // Checkered walnut grip with a brass medallion.
+ rigPart(group,new THREE.BoxGeometry(.052,.14,.062),wood,[0,-.06,.024],[-.24,0,0]);
+ for(let i=0;i<4;i++)rigPart(group,new THREE.BoxGeometry(.056,.004,.004),brass,[0,-.108+i*.026,.054],[-.24,0,0]);
+ rigPart(group,new THREE.SphereGeometry(.011,8,5),brass,[0,-.006,.058],[-.24,0,0]);
+ // Frame, top strap and recoil shield.
+ rigPart(group,new THREE.BoxGeometry(.064,.075,.16),darkSteel,[0,.014,-.045]);
+ rigPart(group,new THREE.BoxGeometry(.052,.05,.19),steel,[0,.034,-.06]);
+ rigPart(group,new THREE.BoxGeometry(.055,.018,.1),darkSteel,[0,.058,-.035]);
+ // Fluted cylinder with six recessed chambers and engraved bands.
+ rigPart(group,new THREE.CylinderGeometry(.043,.043,.085,14),steel,[0,.018,-.075],[Math.PI/2,0,0]);
+ for(let i=0;i<6;i++){
+  const a=i/6*Math.PI*2,cx=Math.cos(a)*.031,cy=Math.sin(a)*.031;
+  rigPart(group,new THREE.CylinderGeometry(.009,.009,.092,8),darkSteel,[cx,.018+cy,-.075],[Math.PI/2,0,0]);
+ }
+ for(const z of [-.038,-.112])rigPart(group,new THREE.TorusGeometry(.043,.003,4,16),brass,[0,.018,z],[Math.PI/2,0,0]);
+ // Long barrel, ventilated top rib, underlug and front sight.
+ rigPart(group,new THREE.CylinderGeometry(.022,.022,.27,12),steel,[0,.041,-.235],[Math.PI/2,0,0]);
+ rigPart(group,new THREE.BoxGeometry(.022,.016,.26),darkSteel,[0,.061,-.235]);
+ rigPart(group,new THREE.CylinderGeometry(.009,.009,.29,8),darkSteel,[0,.006,-.235],[Math.PI/2,0,0]);
+ rigPart(group,new THREE.BoxGeometry(.012,.028,.032),steel,[0,.078,-.35]);
+ rigPart(group,new THREE.TorusGeometry(.023,.0025,4,14),brass,[0,.041,-.32],[Math.PI/2,0,0]);
+ // Hammer, trigger, guard and ejector rod.
+ rigPart(group,new THREE.BoxGeometry(.02,.045,.03),darkSteel,[0,.061,.034],[.32,0,0]);
+ rigPart(group,new THREE.BoxGeometry(.008,.032,.008),brass,[0,-.018,-.034],[.18,0,0]);
+ rigPart(group,new THREE.TorusGeometry(.034,.006,5,14,Math.PI),brass,[0,-.034,-.045],[0,0,0]);
+ rigPart(group,new THREE.CylinderGeometry(.006,.006,.17,7),brass,[0,-.014,-.205],[Math.PI/2,0,0]);
+ rigPart(group,new THREE.BoxGeometry(.004,.028,.09),brass,[.033,.018,-.04]);
+ rigPart(group,new THREE.SphereGeometry(.006,6,4),brass,[.034,.018,.005]);
+ // Muzzle flash sprite, cone and light.
+ const muzzle=new THREE.Object3D();muzzle.position.set(0,.041,-.378);group.add(muzzle);
+ const flash=new THREE.Sprite(new THREE.SpriteMaterial({map:lanternGlowTexture,color:'#ffd27a',transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));flash.scale.set(.44,.44,1);flash.visible=false;muzzle.add(flash);
+ const flashCone=rigPart(muzzle,new THREE.ConeGeometry(.052,.22,7),glow,[0,0,-.1],[-Math.PI/2,0,0]);flashCone.visible=false;flashCone.castShadow=false;
+ const light=new THREE.PointLight('#ffb45e',0,6,2);light.position.set(0,.041,-.44);light.visible=false;group.add(light);
+ mergeRigParts(group);
+ return {group,muzzle,flash,flashCone,light,flashTime:0};
+}
+function buildCurvedDagger(parent,mats,side=1){
+ const group=new THREE.Group();group.rotation.y=side===1?0:Math.PI;parent.add(group);
+ const {steel,darkSteel,edge,leather,brass}=mats;
+ // Wrapped grip, pommel and swept guard.
+ rigPart(group,new THREE.CylinderGeometry(.016,.018,.13,9),leather,[0,.035,0]);
+ for(let i=0;i<5;i++)rigPart(group,new THREE.TorusGeometry(.017,.0028,4,9),brass,[0,-.01+i*.022,0],[Math.PI/2,0,0]);
+ rigPart(group,new THREE.OctahedronGeometry(.021,0),brass,[0,.108,0],[0,.4,0],[1,1.3,1]);
+ rigPart(group,new THREE.BoxGeometry(.095,.017,.036),steel,[0,-.034,0],[0,0,-.06]);
+ rigPart(group,new THREE.BoxGeometry(.012,.026,.028),edge,[.043,-.045,0]);
+ // Curved steel blade with a violet cutting edge and fuller.
+ const bladeGroup=new THREE.Group();bladeGroup.scale.setScalar(.8);group.add(bladeGroup);
+ rigPart(bladeGroup,makeCurvedBladeGeometry(),steel,[0,-.045,0]);
+ const edgeMesh=new THREE.Mesh(makeCurvedBladeEdgeGeometry(),edge);edgeMesh.position.set(0,-.045,0);edgeMesh.castShadow=false;bladeGroup.add(edgeMesh);
+ rigPart(bladeGroup,new THREE.BoxGeometry(.008,.2,.004),darkSteel,[0,-.17,.009],[0,0,-.09]);
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:lanternGlowTexture,color:'#b56bff',transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));glow.scale.set(.085,.085,1);glow.position.set(0,-.03,0);bladeGroup.add(glow);
+ mergeRigParts(group);
+ return {group,edge:edgeMesh,glow};
+}
+function buildArcaneStaff(parent,mats){
+ const {wood,woodLight,belt,gold,crystalMat,crystalCore}=mats;
+ const staff=new THREE.Group();staff.rotation.z=-.05;parent.add(staff);
+ const shaftPts=[[0,-.9,0],[-.026,-.68,.006],[.016,-.4,-.005],[-.008,0,0],[-.03,.29,.007],[.012,.56,-.006],[.055,.77,.009],[.024,.95,-.003],[-.038,1.1,.004],[-.03,1.2,0]];
+ for(let i=0;i<shaftPts.length-1;i++)rigSegment(staff,i%2?woodLight:wood,shaftPts[i],shaftPts[i+1],i===0?.022:.027-(i*.0013),i===0?.026:.027-((i+1)*.0013),9);
+ // Knots, burls and old branch stubs.
+ for(const [kx,ky,kz,sx,sy] of [[-.024,-.72,.006,1.3,.8],[.055,.77,.009,1.25,.7],[-.038,1.1,.004,1.1,.9],[.022,.42,-.006,.9,.8],[-.012,.12,0,1.0,.7]]){
+  rigPart(staff,new THREE.SphereGeometry(.028,8,6),wood,[kx,ky,kz],[0,0,0],[sx,sy,1.1]);
+ }
+ rigSegment(staff,wood,[-.026,-.72,.006],[-.09,-.78,.02],.014,.008,6);
+ rigSegment(staff,woodLight,[.055,.77,.009],[.1,.82,-.01],.012,.007,6);
+ rigSegment(staff,wood,[-.038,1.1,.004],[-.085,1.16,.01],.011,.006,6);
+ // Leather grip wrap and brass bands.
+ rigPart(staff,new THREE.CylinderGeometry(.033,.035,.17,10),belt,[-.006,.02,0]);
+ for(const ty of [.1,-.062])rigPart(staff,new THREE.TorusGeometry(.034,.006,4,10),gold,[-.006,ty,0],[Math.PI/2,0,0]);
+ rigPart(staff,new THREE.CylinderGeometry(.027,.021,.045,9),wood,[0,-.912,0]);
+ // Three crooked prongs cradle the crystal.
+ rigSegment(staff,wood,[-.03,1.2,0],[-.09,1.25,.0],.017,.011,7);rigSegment(staff,wood,[-.09,1.25,0],[-.085,1.36,0],.011,.006,6);
+ rigSegment(staff,woodLight,[0,1.21,0],[.075,1.26,.0],.017,.011,7);rigSegment(staff,woodLight,[.075,1.26,0],[.07,1.36,0],.011,.006,6);
+ rigSegment(staff,wood,[0,1.21,-.018],[0,1.27,-.082],.015,.009,6);rigSegment(staff,wood,[0,1.27,-.082],[0,1.35,-.075],.009,.005,6);
+ // Faceted violet crystal, inner core, halo rings and floating shards.
+ crystalMat.flatShading=true;crystalCore.flatShading=true;
+ const crystal=rigPart(staff,new THREE.IcosahedronGeometry(.085,0),crystalMat,[0,1.37,0],[0,.4,0],[1,2.05,1]);
+ crystal.castShadow=false;crystal.receiveShadow=false;crystal.userData.noMerge=true;
+ const core=rigPart(staff,new THREE.OctahedronGeometry(.04,0),crystalCore,[0,1.37,0],[0,.4,0],[1,2.2,1]);
+ core.castShadow=false;core.userData.noMerge=true;
+ rigPart(staff,new THREE.TorusGeometry(.115,.006,4,24),gold,[0,1.37,0],[Math.PI/2,0,0]);
+ rigPart(staff,new THREE.TorusGeometry(.14,.003,4,28),gold,[0,1.37,0],[Math.PI/2+.22,0,.1]);
+ const shards=[];
+ for(const [sx,sy,sz,rot,scale] of [[-.12,1.4,.01,[.3,0,.2],1.4],[.12,1.45,-.012,[-.2,0,-.3],1.5],[.01,1.54,.02,[0,.8,0],1.35]]){
+  const shard=rigPart(staff,new THREE.OctahedronGeometry(.018,0),crystalMat,[sx,sy,sz],rot,[1,scale,1]);
+  shard.castShadow=false;shard.userData.noMerge=true;shards.push(shard);
+ }
+ // Arcane motes orbit the crystal.
+ const auraCount=isMobileQuality?10:16,auraPos=new Float32Array(auraCount*3),auraSeeds=new Float32Array(auraCount*2);
+ for(let i=0;i<auraCount;i++){auraSeeds[i*2]=i/auraCount*Math.PI*2;auraSeeds[i*2+1]=.06+(i%5)*.022}
+ const auraGeo=new THREE.BufferGeometry();auraGeo.setAttribute('position',new THREE.BufferAttribute(auraPos,3));
+ const aura=new THREE.Points(auraGeo,new THREE.PointsMaterial({color:'#c58bff',size:.038,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));aura.position.y=1.37;staff.add(aura);
+ const light=new THREE.PointLight('#a86bff',4.2,4.6,2);light.position.set(0,1.37,0);staff.add(light);
+ mergeRigParts(staff);staffCrystalMeshes.push(crystal,core);
+ return {group:staff,crystal,core,shards,aura,auraSeeds,light};
+}
 // Three handcrafted adventurers. Clothing, packs, hats and effects are visual-only; all rig motion stays unchanged.
 function makeCharacter(name,coat,hair,accent){
  const root=new THREE.Group(),rig=new THREE.Group();root.add(rig);
@@ -305,33 +422,36 @@ function makeCharacter(name,coat,hair,accent){
  const mVialRose=rigMat('#e6699a',{roughness:.3,emissive:'#b02f68',emissiveIntensity:.95,rim:.1});
  const mCork=rigMat('#b58d5e',{kind:'leather',roughness:.9});
 
- // ---- Legs: sculpted thigh, knee, calf, tall boots, buckled straps ----
+ // ---- Legs: articulated thigh and knee, sculpted calf, tall boots, buckled straps ----
  const legBoot=jackson?rBoots:james?aBoots:mBoots;
  const legPants=jackson?rPants:james?aUnder:mPants;
  const legStrap=jackson?rLeatherDark:james?aStraps:mBelt;
  const legBuckle=jackson?rBrass:james?aSteel:mGold;
+ const knees=[];
  for(const side of [-1,1]){
   const leg=new THREE.Group();leg.position.set(side*.084,1.0,0);rig.add(leg);legs.push(leg);
-  // One continuous slim trouser leg from hip to knee; the top tucks under the tunic/pelvis.
-  rigLathe(leg,legPants,[[.069,.03],[.075,-.02],[.074,-.10],[.07,-.20],[.064,-.30],[.057,-.39],[.052,-.46],[.051,-.49]],{zScale:.93,radial:SEG,steps:12});
+  // Slim trouser thigh from hip to knee; the top tucks under the tunic/pelvis.
+  rigLathe(leg,legPants,[[.069,.03],[.075,-.02],[.074,-.10],[.07,-.20],[.064,-.30],[.057,-.39],[.054,-.46]],{zScale:.93,radial:SEG,steps:11});
+  // The knee joint carries the boot so the leg can articulate while walking.
+  const knee=new THREE.Group();knee.position.set(0,-.46,0);leg.add(knee);knees.push(knee);
   // Tall boot with a straight cuff just below the knee, shaped calf and ankle.
-  const bootTop=-.465;
-  rigLathe(leg,legBoot,[[.055,bootTop+.012],[.053,bootTop-.015],[.056,-.55],[.058,-.61],[.052,-.70],[.045,-.80],[.041,-.89],[.041,-.93]],{zScale:.93,radial:SEG,steps:12});
-  rigPart(leg,new THREE.TorusGeometry(.054,.008,5,SEG),legBoot,[0,bootTop,0],[Math.PI/2,0,0],[1,.93,1]);
-  const strapYs=jackson?[-.535,-.655,-.775]:james?[-.55,-.735]:[-.57,-.735];
+  const bootTop=-.005;
+  rigLathe(knee,legBoot,[[.055,bootTop+.012],[.053,bootTop-.015],[.056,-.09],[.058,-.15],[.052,-.24],[.045,-.34],[.041,-.43],[.041,-.47]],{zScale:.93,radial:SEG,steps:12});
+  rigPart(knee,new THREE.TorusGeometry(.054,.008,5,SEG),legBoot,[0,bootTop,0],[Math.PI/2,0,0],[1,.93,1]);
+  const strapYs=jackson?[-.075,-.195,-.315]:james?[-.09,-.275]:[-.11,-.275];
   for(let k=0;k<strapYs.length;k++){
-   const y=strapYs[k],rad=(y<-0.6?(y<-0.7?.050:.057):.054);
-   rigPart(leg,new THREE.TorusGeometry(rad,.0068,5,SEG),legStrap,[0,y,0],[Math.PI/2,0,0],[1,.93,1]);
-   rigPart(leg,new THREE.BoxGeometry(.022,.026,.011),legBuckle,[side*(rad+.001),y,-.028],[0,side*.78,0]);
-   rigPart(leg,new THREE.BoxGeometry(.011,.014,.014),legStrap,[side*(rad+.006),y,-.028],[0,side*.78,0]);
+   const y=strapYs[k],rad=(y<-.25?.050:y<-.15?.057:.054);
+   rigPart(knee,new THREE.TorusGeometry(rad,.0068,5,SEG),legStrap,[0,y,0],[Math.PI/2,0,0],[1,.93,1]);
+   rigPart(knee,new THREE.BoxGeometry(.022,.026,.011),legBuckle,[side*(rad+.001),y,-.028],[0,side*.78,0]);
+   rigPart(knee,new THREE.BoxGeometry(.011,.014,.014),legStrap,[side*(rad+.006),y,-.028],[0,side*.78,0]);
   }
   // Rounded leather boot vamp, heel, toe and a thin ground-hugging sole.
-  rigPart(leg,new THREE.SphereGeometry(.047,SEG,6),legBoot,[0,-.94,.022],[.05,0,0],[.95,.86,1.15]);
-  rigPart(leg,new THREE.SphereGeometry(.044,SEG,6),legBoot,[0,-.951,-.06],[.12,0,0],[.9,.6,1.55]);
-  rigPart(leg,new THREE.SphereGeometry(.046,SEG,6),legBoot,[0,-.952,-.132],[0,0,0],[.9,.52,.9]);
-  rigPart(leg,new THREE.BoxGeometry(.088,.022,.252),soleDark,[0,-.988,-.042]);
-  rigPart(leg,new THREE.BoxGeometry(.09,.028,.062),soleDark,[0,-.985,.05]);
-  rigPart(leg,new THREE.BoxGeometry(.084,.014,.07),legBoot,[0,-.975,-.048],[.08,0,0]);
+  rigPart(knee,new THREE.SphereGeometry(.047,SEG,6),legBoot,[0,-.48,.022],[.05,0,0],[.95,.86,1.15]);
+  rigPart(knee,new THREE.SphereGeometry(.044,SEG,6),legBoot,[0,-.491,-.06],[.12,0,0],[.9,.6,1.55]);
+  rigPart(knee,new THREE.SphereGeometry(.046,SEG,6),legBoot,[0,-.492,-.132],[0,0,0],[.9,.52,.9]);
+  rigPart(knee,new THREE.BoxGeometry(.088,.022,.252),soleDark,[0,-.528,-.042]);
+  rigPart(knee,new THREE.BoxGeometry(.09,.028,.062),soleDark,[0,-.525,.05]);
+  rigPart(knee,new THREE.BoxGeometry(.084,.014,.07),legBoot,[0,-.515,-.048],[.08,0,0]);
  }
  // ---- Pelvis underlayer ----
  rigPart(rig,new THREE.SphereGeometry(.106,SEG,7),jackson?rPants:james?aUnder:mPants,[0,1.02,0],[0,0,0],[.98,.62,.62]);
@@ -549,70 +669,62 @@ function makeCharacter(name,coat,hair,accent){
   for(const sx of [-.085,.085])rigPart(rig,new THREE.SphereGeometry(.008,6,4),mGold,[sx,1.35,.264]);
  }
 
- // ---- Arms: continuous tapered sleeves/forearms, class bracers, rounded pauldrons and gloved hands ----
- const weaponPivot=new THREE.Group();weaponPivot.position.set(0,-.62,-.03);
+ // ---- Arms: articulated shoulders and elbows, class bracers, pauldrons and gloved hands ----
+ let weaponPivot=null,leftWeaponPivot=null,weaponFX=null,leftWeaponFX=null;
+ const forearms=[];
  for(const side of [-1,1]){
   const arm=new THREE.Group();arm.position.set(side*.169,1.515,0);arm.rotation.z=side*.05;rig.add(arm);arms.push(arm);
+  const forearm=new THREE.Group();forearm.position.set(0,-.31,0);arm.add(forearm);forearms.push(forearm);
   if(sarah){
    // Loose short linen sleeve, continuous bare forearm and strapped leather bracer.
    rigLathe(arm,mShirt,[[.026,.034],[.05,.014],[.054,-.02],[.051,-.065],[.053,-.105],[.057,-.128]],{zScale:.94,radial:SEG,steps:8});
    rigPart(arm,new THREE.TorusGeometry(.057,.006,4,Math.max(8,SEG)),mShirtTrim,[0,-.13,0],[Math.PI/2,0,0],[1,.94,1]);
-   rigLathe(arm,skin,[[.04,-.1],[.045,-.15],[.044,-.22],[.044,-.28],[.04,-.31],[.036,-.36],[.035,-.42],[.031,-.50],[.028,-.57]],{zScale:.94,radial:SEG,steps:14});
-   rigLathe(arm,mBracer,[[.041,-.385],[.043,-.405],[.042,-.46],[.038,-.525],[.034,-.575]],{zScale:.94,radial:SEG,steps:9});
-   for(const ty of [-.405,-.53])rigPart(arm,new THREE.TorusGeometry(ty<-.5?.0375:.0435,.0055,4,Math.max(6,SEG-2)),mBelt,[0,ty,0],[Math.PI/2,0,0],[1,.94,1]);
-   rigPart(arm,new THREE.BoxGeometry(.018,.02,.011),mGold,[side*.043,-.468,-.006],[0,side*1.2,0]);
+   rigLathe(arm,skin,[[.04,-.1],[.045,-.15],[.044,-.22],[.044,-.28],[.04,-.31]],{zScale:.94,radial:SEG,steps:8});
+   rigLathe(forearm,skin,[[.04,0],[.038,-.05],[.036,-.11],[.032,-.19],[.028,-.26]],{zScale:.94,radial:SEG,steps:10});
+   rigLathe(forearm,mBracer,[[.041,-.075],[.043,-.095],[.042,-.15],[.038,-.215],[.034,-.265]],{zScale:.94,radial:SEG,steps:9});
+   for(const ty of [-.095,-.22])rigPart(forearm,new THREE.TorusGeometry(ty<-.2?.0375:.0435,.0055,4,Math.max(6,SEG-2)),mBelt,[0,ty,0],[Math.PI/2,0,0],[1,.94,1]);
+   rigPart(forearm,new THREE.BoxGeometry(.018,.02,.011),mGold,[side*.043,-.158,-.006],[0,side*1.2,0]);
   }else if(jackson){
-   // Fitted olive sleeve shaped from rounded shoulder to wrist, leather cuff and brass stud.
-   rigLathe(arm,rJacket,[[.026,.036],[.051,.012],[.055,-.03],[.052,-.095],[.047,-.18],[.042,-.265],[.04,-.31],[.041,-.36],[.039,-.43],[.036,-.50],[.033,-.56],[.032,-.575]],{zScale:.94,radial:SEG,steps:15});
+   // Fitted olive sleeve shaped from rounded shoulder to elbow, leather cuff and brass stud.
+   rigLathe(arm,rJacket,[[.026,.036],[.051,.012],[.055,-.03],[.052,-.095],[.047,-.18],[.042,-.265],[.04,-.31]],{zScale:.94,radial:SEG,steps:12});
    rigPart(arm,new THREE.TorusGeometry(.0385,.0048,4,Math.max(6,SEG-2)),rJacketDark,[0,-.292,0],[Math.PI/2,0,0],[1,.94,1]);
-   rigLathe(arm,rLeather,[[.037,-.522],[.041,-.532],[.041,-.562],[.036,-.574]],{zScale:.94,radial:SEG,steps:5});
-   rigPart(arm,new THREE.TorusGeometry(.042,.0065,4,Math.max(6,SEG-2)),rLeatherDark,[0,-.545,0],[Math.PI/2,0,0],[1,.94,1]);
-   rigPart(arm,new THREE.SphereGeometry(.0075,6,4),rBrass,[side*.039,-.545,-.014]);
+   rigLathe(forearm,rJacket,[[.04,0],[.041,-.05],[.039,-.12],[.036,-.19],[.033,-.25],[.032,-.265]],{zScale:.94,radial:SEG,steps:10});
+   rigLathe(forearm,rLeather,[[.037,-.212],[.041,-.222],[.041,-.252],[.036,-.264]],{zScale:.94,radial:SEG,steps:5});
+   rigPart(forearm,new THREE.TorusGeometry(.042,.0065,4,Math.max(6,SEG-2)),rLeatherDark,[0,-.235,0],[Math.PI/2,0,0],[1,.94,1]);
+   rigPart(forearm,new THREE.SphereGeometry(.0075,6,4),rBrass,[side*.039,-.235,-.014]);
   }else{
    // Charcoal sleeve with an armored leather bracer and a riveted, layered shoulder pauldron.
-   rigLathe(arm,aUnder,[[.025,.036],[.05,.012],[.054,-.03],[.051,-.095],[.047,-.18],[.043,-.265],[.04,-.31],[.04,-.36],[.037,-.43],[.034,-.50],[.031,-.575]],{zScale:.94,radial:SEG,steps:15});
-   rigLathe(arm,aArmor,[[.041,-.375],[.044,-.398],[.042,-.46],[.037,-.525],[.033,-.575]],{zScale:.94,radial:SEG,steps:9});
-   for(const ty of [-.412,-.525])rigPart(arm,new THREE.TorusGeometry(ty<-.5?.037:.044,.006,4,Math.max(6,SEG-2)),aStraps,[0,ty,0],[Math.PI/2,0,0],[1,.94,1]);
-   rigPart(arm,new THREE.BoxGeometry(.022,.024,.012),aSteel,[side*.043,-.468,-.006],[0,side*1.2,0]);
-   rigPart(arm,new THREE.BoxGeometry(.012,.016,.012),aArmorLame,[side*.043,-.468,-.002],[0,side*1.2,0]);
+   rigLathe(arm,aUnder,[[.025,.036],[.05,.012],[.054,-.03],[.051,-.095],[.047,-.18],[.043,-.265],[.04,-.31]],{zScale:.94,radial:SEG,steps:12});
+   rigLathe(forearm,aUnder,[[.04,0],[.04,-.05],[.037,-.12],[.034,-.19],[.031,-.265]],{zScale:.94,radial:SEG,steps:10});
+   rigLathe(forearm,aArmor,[[.041,-.065],[.044,-.088],[.042,-.15],[.037,-.215],[.033,-.265]],{zScale:.94,radial:SEG,steps:9});
+   for(const ty of [-.102,-.215])rigPart(forearm,new THREE.TorusGeometry(ty<-.2?.037:.044,.006,4,Math.max(6,SEG-2)),aStraps,[0,ty,0],[Math.PI/2,0,0],[1,.94,1]);
+   rigPart(forearm,new THREE.BoxGeometry(.022,.024,.012),aSteel,[side*.043,-.158,-.006],[0,side*1.2,0]);
+   rigPart(forearm,new THREE.BoxGeometry(.012,.016,.012),aArmorLame,[side*.043,-.158,-.002],[0,side*1.2,0]);
    // Overlapping curved plates follow the deltoid instead of stacked balls.
    rigPart(arm,new THREE.SphereGeometry(.061,SEG,7),aArmor,[side*.002,.014,0],[0,0,side*-.08],[1.05,.52,1.02]);
    rigPart(arm,new THREE.SphereGeometry(.055,SEG,7),aArmorLame,[side*.008,-.032,0],[0,0,side*-.14],[.98,.4,.94]);
    rigPart(arm,new THREE.SphereGeometry(.0065,6,4),aSteel,[side*.053,.012,-.036]);
   }
-  // Tailored leather glove: cuff, palm, four curled fingers and an opposing thumb.
+  // Tailored leather glove on the articulated forearm.
   const glove=jackson?rGlove:james?aGlove:mGlove;
-  rigPart(arm,new THREE.TorusGeometry(.031,.0055,4,Math.max(6,SEG-2)),glove,[0,-.579,0],[Math.PI/2,0,0],[1,.93,1]);
-  rigPart(arm,new THREE.SphereGeometry(.034,SEG,6),glove,[0,-.613,-.004],[.08,0,0],[.86,1.16,.7]);
+  rigPart(forearm,new THREE.TorusGeometry(.031,.0055,4,Math.max(6,SEG-2)),glove,[0,-.269,0],[Math.PI/2,0,0],[1,.93,1]);
+  rigPart(forearm,new THREE.SphereGeometry(.034,SEG,6),glove,[0,-.303,-.004],[.08,0,0],[.86,1.16,.7]);
   const fingerLen=[.03,.035,.033,.027];
-  for(let f=0;f<4;f++)rigPart(arm,new THREE.CapsuleGeometry(.0082,fingerLen[f],3,6),glove,[-.021+f*.014,-.664+Math.abs(f-1.4)*.003,-.012-(f*.0015)],[.22+f*.07,0,(f-1.5)*-.055]);
-  rigPart(arm,new THREE.CapsuleGeometry(.0095,.022,3,6),glove,[-side*.027,-.623,-.011],[.34,0,side*.58]);
-  if(side===1){
-   arm.add(weaponPivot);
-   if(sarah){
-    // Tall crooked wooden staff held upright in the right hand, violet crystal cradled at the tip
-    const staff=new THREE.Group();staff.rotation.z=-.05;weaponPivot.add(staff);
-    const shaftPts=[[0,-.90,0],[-.02,-.64,.005],[.012,-.34,-.004],[-.004,0,0],[-.022,.26,.004],[.008,.53,-.004],[.042,.72,.006],[.018,.88,-.002],[-.028,1.0,.002],[-.032,1.075,0]];
-    for(let i=0;i<shaftPts.length-1;i++)rigSegment(staff,i%2?mWoodLight:mWood,shaftPts[i],shaftPts[i+1],i===0?.021:.026-(i*.0014),i===0?.025:.026-((i+1)*.0014),8);
-    // crooked knots and leather grip wrap
-    rigPart(staff,new THREE.SphereGeometry(.028,7,5),mWood,[-.02,-.64,.005],[0,0,0],[1.25,.7,1.1]);
-    rigPart(staff,new THREE.SphereGeometry(.027,7,5),mWoodLight,[.04,.72,.006],[0,0,0],[1.2,.62,1.05]);
-    rigPart(staff,new THREE.CylinderGeometry(.031,.032,.15,8),mBelt,[-.004,.015,0]);
-    rigPart(staff,new THREE.TorusGeometry(.031,.006,4,8),mGold,[-.004,.088,0],[Math.PI/2,0,0]);
-    rigPart(staff,new THREE.TorusGeometry(.031,.006,4,8),mGold,[-.004,-.058,0],[Math.PI/2,0,0]);
-    rigPart(staff,new THREE.CylinderGeometry(.024,.021,.028,8),mWood,[0,-.912,0]);
-    // cradle prongs
-    rigSegment(staff,mWood,[-.028,1.05,0],[-.078,1.1,.0],.016,.011,6);rigSegment(staff,mWood,[-.078,1.1,0],[-.072,1.19,0],.011,.006,6);
-    rigSegment(staff,mWoodLight,[.0,1.06,0],[.062,1.1,.0],.016,.011,6);rigSegment(staff,mWoodLight,[.062,1.1,0],[.06,1.185,0],.011,.006,6);
-    rigSegment(staff,mWood,[0,1.06,-.018],[0,1.11,-.072],.015,.01,6);rigSegment(staff,mWood,[0,1.11,-.072],[0,1.18,-.066],.01,.006,6);
-    // glowing violet crystal tip + floating shards
-    const crystal=rigPart(staff,new THREE.OctahedronGeometry(.07,0),mCrystal,[0,1.175,0],[0,.4,0],[1,1.85,1]);crystal.castShadow=false;crystal.receiveShadow=false;crystal.userData.noMerge=true;
-    rigPart(staff,new THREE.OctahedronGeometry(.034,0),mCrystalCore,[0,1.175,0],[0,.4,0],[1,2.0,1]).castShadow=false;
-    rigPart(staff,new THREE.OctahedronGeometry(.018,0),mCrystal,[-.085,1.135,.01],[.3,0,.2],[1,1.4,1]).castShadow=false;
-    rigPart(staff,new THREE.OctahedronGeometry(.015,0),mCrystal,[.088,1.215,-.012],[-.2,0,-.3],[1,1.5,1]).castShadow=false;
-    rigPart(staff,new THREE.OctahedronGeometry(.012,0),mCrystal,[.01,1.29,.02],[0,.8,0],[1,1.5,1]).castShadow=false;
-    mergeRigParts(staff);staffCrystalMeshes.push(crystal);
-   }
+  for(let f=0;f<4;f++)rigPart(forearm,new THREE.CapsuleGeometry(.0082,fingerLen[f],3,6),glove,[-.021+f*.014,-.354+Math.abs(f-1.4)*.003,-.012-(f*.0015)],[.22+f*.07,0,(f-1.5)*-.055]);
+  rigPart(forearm,new THREE.CapsuleGeometry(.0095,.022,3,6),glove,[-side*.027,-.313,-.011],[.34,0,side*.58]);
+  // Hand pivot lives at the wrist; every class weapon attaches here.
+  const handPivot=new THREE.Group();handPivot.position.set(0,-.31,-.03);forearm.add(handPivot);
+  if(side===1)weaponPivot=handPivot;else leftWeaponPivot=handPivot;
+  if(jackson&&side===1){
+   weaponFX=buildRevolver(handPivot,{
+    steel:rigMat('#b8c2cc',.22,.9,{rim:.22}),darkSteel:rigMat('#4b5563',.32,.82,{rim:.18}),brass:rigMat('#d1a45c',.34,.78,{rim:.24}),wood:rigMat('#5a3823',.62,.08,{kind:'leather',nScale:.6,rim:.1}),glow:rigMat('#ffcf7a',.2,0,{emissive:'#ff9a3c',emissiveIntensity:2.4,transparent:true,opacity:.9,rim:0})
+   });
+  }else if(james){
+   const daggerMats={steel:rigMat('#c2ccd8',.24,.86,{rim:.22,emissive:'#435165',emissiveIntensity:.55}),darkSteel:rigMat('#596273',.3,.82,{rim:.16}),edge:rigMat('#8d5cff',.18,.25,{emissive:'#7d3cff',emissiveIntensity:1.25,transparent:true,opacity:.8,rim:0}),leather:rigMat('#3a2d2b',.78,.05,{kind:'leather',rim:.08}),brass:rigMat('#9e7c49',.4,.66,{rim:.16})};
+   const fx=buildCurvedDagger(handPivot,daggerMats,side);
+   if(side===1)weaponFX=fx;else leftWeaponFX=fx;
+  }else if(sarah&&side===1){
+   weaponFX=buildArcaneStaff(handPivot,{wood:mWood,woodLight:mWoodLight,belt:mBelt,gold:mGold,crystalMat:mCrystal,crystalCore:mCrystalCore});
   }
  }
  // ---- Neck, sculpted head, hair and class headgear ----
@@ -708,6 +820,7 @@ function makeCharacter(name,coat,hair,accent){
  mergeRigParts(head);
  const headPivot=new THREE.Group();headPivot.position.copy(head.position);rig.add(headPivot);head.position.set(0,0,0);headPivot.add(head);
 
+ for(const f of forearms)mergeRigParts(f);
  for(const a of arms)mergeRigParts(a);
  for(const l of legs)mergeRigParts(l);
  mergeRigParts(rig);
@@ -719,7 +832,7 @@ function makeCharacter(name,coat,hair,accent){
  }
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
- return {name,root,rig,arms,legs,tag:nameTag,walk:0,coat,headPivot,weaponPivot,pose:{attack:0,spell:0,impact:0},baseRigY:0,moveBlend:0,coatTails};
+ return {name,root,rig,arms,legs,forearms,knees,tag:nameTag,walk:0,coat,headPivot,weaponPivot,leftWeaponPivot,weaponFX,leftWeaponFX,pose:{attack:0,spell:0,impact:0},baseRigY:0,moveBlend:0,sprintBlend:0,dodge:0,jump:0,castHop:0,weaponKick:0,coatTails};
 }
 
 const jackson=makeCharacter('JACKSON','#617b5b','#392c25','#c9935e');
@@ -864,6 +977,20 @@ function bridge(x1,z1,x2,z2,count=15){
  }
 }
 bridge(23,0,42,-5,17);bridge(-23,1,-42,4,17);bridge(2,-24,3,-50,17);
+// Walkable footprint for the sky realm: the main isle, both satellite isles, and the bridge decks.
+const skyWalkIslands=[{x:0,z:0,r:28.4},{x:52,z:-7,r:12.2},{x:-52,z:5,r:12.2},{x:4,z:-68,r:18.4}];
+const skyWalkBridges=[[23,0,42,-5],[-23,1,-42,4],[2,-24,3,-50]];
+const skyBridgeWidth=2.2;
+function skyWalkable(x,z){
+ for(const isle of skyWalkIslands){const dx=x-isle.x,dz=z-isle.z;if(dx*dx+dz*dz<isle.r*isle.r)return true}
+ for(const [x1,z1,x2,z2] of skyWalkBridges){
+  const dx=x2-x1,dz=z2-z1,len2=dx*dx+dz*dz||1;
+  const t=clamp(((x-x1)*dx+(z-z1)*dz)/len2,0,1);
+  const px=x1+dx*t,pz=z1+dz*t,ox=x-px,oz=z-pz;
+  if(ox*ox+oz*oz<skyBridgeWidth*skyBridgeWidth)return true;
+ }
+ return false;
+}
 for(let i=0;i<8;i++){pillar(eastIsle,(rand()-.5)*15,(rand()-.5)*15,2+rand()*4,.6);}
 for(let i=0;i<7;i++){const c=makeMesh(new THREE.ConeGeometry(.65,3+rand()*3,5),crystalMaterials[i%3],westIsle);c.position.set((rand()-.5)*14,2,(rand()-.5)*14);c.rotation.z=(rand()-.5)*.2;c.castShadow=true;}
 // A far-off monumental ring hints at more of the world beyond this chapter.
@@ -926,10 +1053,73 @@ for(let i=0;i<18;i++){
  particle.visible=false;combatEffectPools.particles.push({mesh:particle,life:0,velocity:new THREE.Vector3(),base:new THREE.Vector3()});
 }
 for(let i=0;i<4;i++){
- const arc=makeMesh(new THREE.TorusGeometry(.48,.018,5,28,Math.PI*.72),mat('#e8f4ff',.2,.7,{transparent:true,opacity:0,depthWrite:false,emissive:'#9dcfff',emissiveIntensity:2}),scene);
+ const arc=makeMesh(new THREE.TorusGeometry(.48,.018,5,28,Math.PI*.72),mat('#6b28d6',.2,.5,{transparent:true,opacity:0,depthWrite:false,emissive:'#7e35e8',emissiveIntensity:1.25}),scene);
  arc.visible=false;combatEffectPools.swordArcs.push({mesh:arc,life:0});
 }
 const reusableSpellLight=new THREE.PointLight('#72dfff',0,5,2);reusableSpellLight.visible=false;scene.add(reusableSpellLight);
+
+// PS3-style combat feedback: impact sparks, gun tracers, violet slash ribbons and floating damage.
+const combatFx={sparks:[],tracers:[],slashes:[],damage:[]};
+for(let i=0;i<34;i++){
+ const spark=makeMesh(new THREE.TetrahedronGeometry(.028,0),mat(i%3?'#ffcf7a':'#ff8a3c',.25,0,{transparent:true,opacity:0,depthWrite:false,emissive:i%3?'#ffb04d':'#ff7a2a',emissiveIntensity:1.6}),scene);
+ spark.visible=false;combatFx.sparks.push({mesh:spark,life:0,velocity:new THREE.Vector3()});
+}
+for(let i=0;i<10;i++){
+ const tracer=makeMesh(new THREE.CylinderGeometry(.002,.009,1,5,1,true),mat('#ffd89a',.2,0,{transparent:true,opacity:0,depthWrite:false,emissive:'#ffb45e',emissiveIntensity:2.8,blending:THREE.AdditiveBlending}),scene);
+ tracer.visible=false;combatFx.tracers.push({mesh:tracer,life:0});
+}
+for(let i=0;i<10;i++){
+ const slash=makeMesh(new THREE.TorusGeometry(.55,.026,5,30,Math.PI*.82),mat('#6b28d6',.18,.1,{transparent:true,opacity:0,depthWrite:false,emissive:'#7e35e8',emissiveIntensity:1.25,blending:THREE.AdditiveBlending}),scene);
+ slash.visible=false;combatFx.slashes.push({mesh:slash,life:0,spin:0});
+}
+const damageLayer=document.createElement('div');damageLayer.id='damage-layer';document.querySelector('#game').appendChild(damageLayer);
+for(let i=0;i<16;i++){
+ const el=document.createElement('div');el.className='damage-number';el.style.opacity='0';damageLayer.appendChild(el);
+ combatFx.damage.push({el,life:0,lifeMax:1,world:new THREE.Vector3(),drift:new THREE.Vector3()});
+}
+function combatImpactPoint(active,distance=2.4,height=1.2){
+ const dir=new THREE.Vector3(0,0,-1).applyQuaternion(active.root.quaternion);
+ return active.root.position.clone().addScaledVector(dir,distance).setY(active.root.position.y+height);
+}
+function spawnSparks(pos,color,count=10,power=1){
+ let made=0;
+ for(const item of combatFx.sparks){
+  if(made>=count)break;if(item.life>0)continue;
+  item.life=.22+Math.random()*.22;item.mesh.visible=true;item.mesh.position.copy(pos);
+  item.mesh.material.color.set(color);item.mesh.material.emissive.set(color);
+  item.velocity.set((Math.random()-.5)*3.4,Math.random()*3.4,(Math.random()-.5)*3.4).multiplyScalar(power);
+  item.mesh.scale.setScalar(.6+Math.random()*.9);made++;
+ }
+}
+function spawnTracer(from,dir,color='#ffd89a',length=8){
+ const item=combatFx.tracers.find(t=>t.life<=0)||combatFx.tracers[0];
+ item.life=.13;item.mesh.visible=true;
+ item.mesh.material.color.set(color);item.mesh.material.emissive.set(color);
+ const end=from.clone().addScaledVector(dir,length),mid=from.clone().add(end).multiplyScalar(.5);
+ item.mesh.position.copy(mid);item.mesh.scale.set(1,length,1);
+ item.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());
+ return end;
+}
+function spawnSlash(pos,dir,color='#8a45ff',side=1,scale=1){
+ const item=combatFx.slashes.find(s=>s.life<=0)||combatFx.slashes[0];
+ item.life=.3;item.mesh.visible=true;item.mesh.position.copy(pos);
+ item.mesh.material.color.set(color);item.mesh.material.emissive.set(color);
+ item.mesh.rotation.set(-.35,Math.atan2(dir.x,dir.z)+side*.25,side*.55);
+ item.mesh.scale.setScalar(scale);item.spin=side*7;
+}
+function spawnDamageNumber(pos,amount,kind='melee'){
+ const item=combatFx.damage.find(d=>d.life<=0)||combatFx.damage[0];
+ item.life=1;item.lifeMax=1;item.world.copy(pos);item.world.x+=(Math.random()-.5)*.5;
+ item.drift.set((Math.random()-.5)*.6,1.1,(Math.random()-.5)*.4);
+ item.el.textContent=String(Math.max(1,Math.round(amount)));
+ item.el.className='damage-number '+kind;
+ item.el.style.opacity='1';
+}
+function triggerHitStop(seconds=.06,shake=.12){
+ combatState.hitStop=Math.max(combatState.hitStop||0,seconds);
+ combatState.shakeTime=Math.max(combatState.shakeTime||0,.26);
+ combatState.shakeStrength=Math.max(combatState.shakeStrength||0,shake);
+}
 
 // Register emissive-only bloom targets after scene geometry is built.
 const magicalForest=buildMagicalForest({
@@ -960,7 +1150,7 @@ const ui={
  arrival:document.querySelector('#arrival-card'),continue:document.querySelector('#continue-button'),missionTitle:document.querySelector('#mission-title'),missionNote:document.querySelector('#mission-note'),progress:document.querySelector('#progress-fill'),
  chapter:document.querySelector('#chapter-name'),location:document.querySelector('#location-name'),locationSub:document.querySelector('#location-sub'),toast:document.querySelector('#toast'),complete:document.querySelector('#complete-card'),playAgain:document.querySelector('#play-again'),sound:document.querySelector('#sound-toggle'),pause:document.querySelector('#pause-menu'),resume:document.querySelector('#resume-button'),combatHud:document.querySelector('#combat-hud'),weaponName:document.querySelector('#weapon-name'),weaponDetail:document.querySelector('#weapon-detail'),healthValue:document.querySelector('#health-value'),healthFill:document.querySelector('#health-fill'),manaValue:document.querySelector('#mana-value'),manaFill:document.querySelector('#mana-fill'),potionCount:document.querySelector('#potion-count'),spellOverlay:document.querySelector('#spell-overlay'),aimReticle:document.querySelector('#aim-reticle'),classEmblem:document.querySelector('#class-emblem'),levelValue:document.querySelector('#level-value'),skillLevel:document.querySelector('#skill-level'),xpValue:document.querySelector('#xp-value'),xpFill:document.querySelector('#xp-fill'),classBadge:document.querySelector('#class-badge'),topClassIcon:document.querySelector('#top-class-icon'),topClassName:document.querySelector('#top-class-name'),topLevelValue:document.querySelector('#top-level-value')
 };
-const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false};
+const state={started:false,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,muted:false,lastToast:0,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false,completed:false};
 const player=new THREE.Object3D();player.position.set(0,0,54);scene.add(player);
 let activeCharacterIndex=0;
 const classData=[
@@ -970,7 +1160,7 @@ const classData=[
 ];
 party.forEach((c,i)=>{c.level=1;c.levelCap=45;c.classId=i;c.skillDamage=classData[i].baseDamage;c.xp=0});
 const abilities={1:{discovered:true,cooldownUntil:0,duration:8},2:{discovered:true,cooldownUntil:0,duration:12},3:{discovered:true,cooldownUntil:0,duration:10}};
-const combatState={weaponIndex:0,health:120,mana:100,potions:3,ammo:12,reserve:48,weaponCooldownUntil:0,blockHeld:false,aiming:false};
+const combatState={weaponIndex:0,health:120,mana:100,potions:3,ammo:12,reserve:48,weaponCooldownUntil:0,blockHeld:false,aiming:false,hitStop:0,shakeTime:0,shakeStrength:0};
 const weapons=[{name:'GUN',cost:0,cooldown:.22},{name:'SWORD',cost:0,cooldown:.48},{name:'MAGIC STAFF',cost:6,cooldown:.72}];
 const activeCharacter=()=>party[activeCharacterIndex];
 const levelOf=active=>clamp(active?.level||1,1,active?.levelCap||45);
@@ -1227,6 +1417,7 @@ function normalizeActiveResources(){
 }
 function switchCharacter(){
   activeCharacterIndex=(activeCharacterIndex+1)%party.length;
+  combatState.weaponIndex=activeCharacterIndex;
   party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===activeCharacterIndex);c.root.rotation.y=state.yaw});
   syncActiveCharacterPosition();
   normalizeActiveResources();
@@ -1250,13 +1441,13 @@ function useAbility(slot){
   combatState.mana-=cost;
   ability.cooldownUntil=now+klass.cooldowns[skillIndex]*1000;
   ability.discovered=true;
-  active.rig.position.y=active.classId===2?-.05:.3;
-  setTimeout(()=>{active.rig.position.y=0},240);
+  active.castHop=.24;
   active.pose.spell=1;
   const color=active.classId===0?'#ffad48':active.classId===1?'#8e63ff':'#cf78ff';
   reusableSpellLight.position.set(active.root.position.x,active.root.position.y+1.35,active.root.position.z-.25);
-  reusableSpellLight.color.set(color);reusableSpellLight.intensity=11;reusableSpellLight.visible=true;
+  reusableSpellLight.color.set(color);reusableSpellLight.intensity=7.5;reusableSpellLight.visible=true;
   launchCombatEffects('spell',skillIndex);
+  spawnSkillEffects(active,skillIndex);
   const leveled=grantXp(10+levelOf(active));
   if(!leveled)showToast(`${klass.skills[skillIndex]} · ${Math.round(skillDamageFor(active))} damage`);
 }
@@ -1283,28 +1474,61 @@ function toggleAimMode(){
   showToast(combatState.aiming?'Aim mode · no target lock available':'Aim mode off');
 }
 function launchCombatEffects(kind,index=0){
-  const active=activeCharacter(),origin=new THREE.Vector3();active.root.getWorldPosition(origin);origin.y+=1.35;
-  if(kind==='gun'||kind==='spell'){
-    reusableSpellLight.position.copy(origin);reusableSpellLight.position.z-=.25;reusableSpellLight.visible=true;
-    reusableSpellLight.color.set(kind==='gun'?'#ffb45e':'#72dfff');reusableSpellLight.intensity=kind==='gun'?9:7;
-  }
-  let launched=0;
-  for(const item of combatEffectPools.particles){
-    if(item.life>0||launched>=12)continue;
-    item.life=.28+(launched%4)*.035;item.mesh.visible=true;item.mesh.position.copy(origin);
-    item.base.copy(origin);item.velocity.set((rand()-.5)*2.8,(rand()-.2)*2.1,-1.6-rand()*2.2);
-    item.mesh.material.opacity=.9;launched++;
-  }
-  if(kind==='sword'){
-    const item=combatEffectPools.swordArcs.find(p=>p.life<=0)||combatEffectPools.swordArcs[0];
-    item.life=.34;item.mesh.visible=true;item.mesh.position.copy(origin);item.mesh.position.z-=.12;item.mesh.rotation.set(-.2,index*Math.PI*.25,.12);
-    item.mesh.material.opacity=.82;
-  }
+ const active=activeCharacter(),origin=new THREE.Vector3();active.root.getWorldPosition(origin);origin.y+=1.35;
+ const palette=kind==='gun'?['#ffd58a','#ff9d45']:kind==='sword'?['#b98cff','#7e35e8']:active.classId===0?['#ffd58a','#ff9d45']:active.classId===1?['#b98cff','#7e35e8']:['#d9a6ff','#9a4dff'];
+ if(kind==='gun'||kind==='spell'){
+  reusableSpellLight.position.copy(origin);reusableSpellLight.position.z-=.25;reusableSpellLight.visible=true;
+  reusableSpellLight.color.set(kind==='gun'?'#ffb45e':active.classId===0?'#ffad48':active.classId===1?'#8e63ff':'#cf78ff');
+  reusableSpellLight.intensity=kind==='gun'?6:5;
+ }
+ let launched=0;
+ for(const item of combatEffectPools.particles){
+  if(item.life>0||launched>=12)continue;
+  item.life=.28+(launched%4)*.035;item.mesh.visible=true;item.mesh.position.copy(origin);
+  item.mesh.material.color.set(palette[0]);item.mesh.material.emissive.set(palette[1]);
+  item.base.copy(origin);item.velocity.set((rand()-.5)*2.8,(rand()-.2)*2.1,-1.6-rand()*2.2);
+  item.mesh.material.opacity=.9;launched++;
+ }
+ if(kind==='sword'){
+  const item=combatEffectPools.swordArcs.find(p=>p.life<=0)||combatEffectPools.swordArcs[0];
+  item.life=.34;item.mesh.visible=true;item.mesh.position.copy(origin);item.mesh.position.z-=.12;item.mesh.rotation.set(-.2,index*Math.PI*.25,.12);
+  item.mesh.material.color.set('#6b28d6');item.mesh.material.emissive.set('#7e35e8');item.mesh.material.opacity=.82;
+ }
 }
 function updateCombatEffects(dt,elapsed){
-  reusableSpellLight.intensity*=Math.exp(-dt*8);if(reusableSpellLight.intensity<.08)reusableSpellLight.visible=false;
-  for(const item of combatEffectPools.particles){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.velocity.y-=dt*.8;item.mesh.position.addScaledVector(item.velocity,dt);item.mesh.scale.setScalar(.7+item.life*2);item.mesh.material.opacity=clamp(item.life*3.2,0,.9)}
-  for(const item of combatEffectPools.swordArcs){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.mesh.rotation.z+=dt*5;item.mesh.scale.setScalar(1+(.34-item.life)*2.8);item.mesh.material.opacity=clamp(item.life*2.4,0,.82)}
+ reusableSpellLight.intensity*=Math.exp(-dt*8);if(reusableSpellLight.intensity<.08)reusableSpellLight.visible=false;
+ for(const item of combatEffectPools.particles){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.velocity.y-=dt*.8;item.mesh.position.addScaledVector(item.velocity,dt);item.mesh.scale.setScalar(.7+item.life*2);item.mesh.material.opacity=clamp(item.life*3.2,0,.9)}
+ for(const item of combatEffectPools.swordArcs){if(item.life<=0)continue;item.life-=dt;if(item.life<=0){item.mesh.visible=false;continue}item.mesh.rotation.z+=dt*5;item.mesh.scale.setScalar(1+(.34-item.life)*2.8);item.mesh.material.opacity=clamp(item.life*2.4,0,.82)}
+ for(const item of combatFx.sparks){
+  if(item.life<=0)continue;item.life-=dt;
+  if(item.life<=0){item.mesh.visible=false;continue}
+  item.velocity.y-=8.5*dt;item.mesh.position.addScaledVector(item.velocity,dt);
+  item.mesh.rotation.x+=dt*9;item.mesh.rotation.y+=dt*7;
+  item.mesh.material.opacity=clamp(item.life*3.4,0,1);
+  item.mesh.scale.multiplyScalar(1-dt*.9);
+ }
+ for(const item of combatFx.tracers){
+  if(item.life<=0)continue;item.life-=dt;
+  if(item.life<=0){item.mesh.visible=false;continue}
+  item.mesh.material.opacity=clamp(item.life/.13,0,1);
+ }
+ for(const item of combatFx.slashes){
+  if(item.life<=0)continue;item.life-=dt;
+  if(item.life<=0){item.mesh.visible=false;continue}
+  item.mesh.rotation.z+=item.spin*dt;
+  item.mesh.scale.multiplyScalar(1+dt*2.2);
+  item.mesh.material.opacity=clamp(item.life/.3,0,.95);
+ }
+ for(const item of combatFx.damage){
+  if(item.life<=0)continue;item.life-=dt;
+  if(item.life<=0){item.el.style.opacity='0';continue}
+  item.world.addScaledVector(item.drift,dt);item.drift.y*=.94;
+  const p=item.world.clone().project(camera);
+  if(p.z<-1||p.z>1){item.el.style.opacity='0';continue}
+  const x=(p.x*.5+.5)*innerWidth,y=(-p.y*.5+.5)*innerHeight,t=1-item.life/item.lifeMax;
+  item.el.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px) scale(${.9+t*.35})`;
+  item.el.style.opacity=String(clamp(item.life*2.2,0,1));
+ }
 }
 function castQuickSpell(index){
   const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
@@ -1317,30 +1541,77 @@ function castQuickSpell(index){
   active.pose.spell=Math.max(active.pose.spell,1);active.pose.attack=0;
   active.rig.rotation.z=index%2?-.12:.12;
   launchCombatEffects('spell',index);
+  spawnSkillEffects(active,index);
   const leveled=grantXp(10+levelOf(active));
   if(!leveled)showToast(`${name} cast · ${cost} energy`);
 }
+function spawnSkillEffects(active,skillIndex){
+ const dir=new THREE.Vector3(0,0,-1).applyQuaternion(active.root.quaternion);
+ const impact=combatImpactPoint(active,3.2,1.3);
+ if(active.classId===0){
+  const muzzle=active.weaponFX?.muzzle;let from;
+  if(muzzle){from=new THREE.Vector3();muzzle.getWorldPosition(from)}else from=combatImpactPoint(active,1.2,1.2);
+  const end=spawnTracer(from,dir,'#ffcf7a',11);
+  spawnSparks(end,'#ffd27a',14,1.1);
+  spawnDamageNumber(end,skillDamageFor(active),'gun');
+  if(active.weaponFX?.flashTime!==undefined)active.weaponFX.flashTime=.08;
+ }else if(active.classId===1){
+  spawnSparks(impact,'#b56bff',16,1.2);
+  spawnSlash(impact,dir,'#5a1fb5',1,1.2);
+  spawnSlash(impact,dir,'#7f36e0',-1,1.1);
+  spawnDamageNumber(impact,skillDamageFor(active)*1.1,'melee');
+ }else{
+  spawnSparks(impact,'#cf78ff',18,1.2);
+  spawnSlash(impact,dir,'#8a3fdc',1,1.3);
+  spawnDamageNumber(impact,skillDamageFor(active)*1.15,'spell');
+ }
+ if(skillIndex>=1)triggerHitStop(.07,.16);else triggerHitStop(.035,.07);
+}
 function performAttack(){
-  const now=performance.now(),weapon=weapons[combatState.weaponIndex];
-  if(now<combatState.weaponCooldownUntil)return;
-  if(combatState.mana<weapon.cost){showToast('Not enough mana');return}
-  if(combatState.weaponIndex===0){
-    if(combatState.ammo<=0){showToast('Magazine empty · reload');return}
-    combatState.ammo--;
-  }
-  combatState.mana-=weapon.cost;combatState.weaponCooldownUntil=now+weapon.cooldown*1000;
-  const active=activeCharacter();active.pose.attack=1;active.pose.spell=0;
-  launchCombatEffects(combatState.weaponIndex===0?'gun':combatState.weaponIndex===1?'sword':'spell',combatState.weaponIndex);
-  const leveled=grantXp(1);
-  if(!leveled)showToast(combatState.weaponIndex===0?'Gun fired':combatState.weaponIndex===1?'Sword strike':'Staff pulse');
+ const now=performance.now(),weapon=weapons[combatState.weaponIndex];
+ if(now<combatState.weaponCooldownUntil)return;
+ if(combatState.mana<weapon.cost){showToast('Not enough mana');return}
+ if(combatState.weaponIndex===0){
+  if(combatState.ammo<=0){showToast('Magazine empty · reload');return}
+  combatState.ammo--;
+ }
+ combatState.mana-=weapon.cost;combatState.weaponCooldownUntil=now+weapon.cooldown*1000;
+ const active=activeCharacter();active.pose.attack=1;active.pose.spell=0;
+ launchCombatEffects(combatState.weaponIndex===0?'gun':combatState.weaponIndex===1?'sword':'spell',combatState.weaponIndex);
+ const dir=new THREE.Vector3(0,0,-1).applyQuaternion(active.root.quaternion);
+ if(combatState.weaponIndex===0){
+  const muzzle=active.weaponFX?.muzzle;let from;
+  if(muzzle){from=new THREE.Vector3();muzzle.getWorldPosition(from)}else from=combatImpactPoint(active,1.2,1.2);
+  const end=spawnTracer(from,dir,'#ffd89a',9);
+  spawnSparks(from,'#ffcf7a',5,.6);
+  spawnSparks(end,'#ffd27a',12,1.1);
+  spawnDamageNumber(end,skillDamageFor(active)*.6,'gun');
+  if(active.weaponFX?.flashTime!==undefined)active.weaponFX.flashTime=.07;
+  active.weaponKick=1;triggerHitStop(.025,.045);
+ }else if(combatState.weaponIndex===1){
+  const impact=combatImpactPoint(active,1.8,1.15);
+  spawnSparks(impact,'#b56bff',13,1);
+  spawnSlash(impact,dir,'#5a1fb5',1,1);
+  spawnSlash(impact,dir,'#7f36e0',-1,.9);
+  spawnDamageNumber(impact,skillDamageFor(active)*.75,'melee');
+  active.weaponKick=1;triggerHitStop(.04,.08);
+ }else{
+  const impact=combatImpactPoint(active,3.2,1.35);
+  spawnSparks(impact,'#cf78ff',14,1.1);
+  spawnSlash(impact,dir,'#8a3fdc',1,1.1);
+  spawnDamageNumber(impact,skillDamageFor(active),'spell');
+  triggerHitStop(.05,.1);
+ }
+ const leveled=grantXp(1);
+ if(!leveled)showToast(combatState.weaponIndex===0?'Gun fired':combatState.weaponIndex===1?'Dagger slash':'Staff pulse');
 }
 function performJump(){
-  const rig=activeCharacter().rig;rig.position.y=.42;setTimeout(()=>{rig.position.y=0},360);showToast('Jump');
+  const active=activeCharacter();active.jump=.42;showToast('Jump');
 }
 function performDodge(){
   const active=activeCharacter(),sin=Math.sin(state.yaw),cos=Math.cos(state.yaw);
   active.root.position.x+=-sin*1.1;active.root.position.z+=-cos*1.1;syncActiveCharacterPosition();
-  active.rig.position.y=.18;setTimeout(()=>{active.rig.position.y=0},240);
+  active.dodge=.42;
   showToast('Dodge / Roll');
 }
 function togglePause(){
@@ -1379,6 +1650,7 @@ ui.start.addEventListener('click',()=>{ui.title.classList.add('hidden');ui.chara
 ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.addEventListener('click',()=>{
   const index=Number(button.dataset.character);
   activeCharacterIndex=index;
+  combatState.weaponIndex=index;
   party.forEach((c,i)=>{c.tag.classList.toggle('active-character',i===index);c.root.rotation.y=state.yaw});
   syncActiveCharacterPosition();
   normalizeActiveResources();
@@ -1531,24 +1803,40 @@ function updateGamepad(dt){
 
 function updateMovement(dt){
  updateGamepad(dt);
- if(!state.started||state.cinematic||state.paused)return;
+ if(!state.started||state.cinematic||state.paused||state.completed)return;
  const padMove=gamepadState.leftStick||{lx:0,ly:0};
  const forward=(keys.KeyW||mobileMove.forward?1:0)-(keys.KeyS||mobileMove.back?1:0)-touchMove.y-padMove.ly;
  const side=(keys.KeyD||mobileMove.right?1:0)-(keys.KeyA||mobileMove.left?1:0)+touchMove.x+padMove.lx;
- if(!forward&&!side){party.forEach(c=>{c.moveBlend=damp(c.moveBlend||0,0,6,dt);c.walk*=Math.exp(-dt*8);c.arms.forEach(a=>a.rotation.x*=Math.exp(-dt*10));c.legs.forEach(l=>l.rotation.x*=Math.exp(-dt*10));c.rig.position.y=damp(c.rig.position.y,c.baseRigY,10,dt);c.rig.rotation.z=damp(c.rig.rotation.z,0,10,dt);c.headPivot.rotation.y=damp(c.headPivot.rotation.y,0,7,dt);c.headPivot.rotation.x=damp(c.headPivot.rotation.x,0,7,dt);c.weaponPivot.rotation.x=damp(c.weaponPivot.rotation.x,0,12,dt);c.weaponPivot.rotation.z=damp(c.weaponPivot.rotation.z,0,12,dt)});return}
+ if(!forward&&!side){party.forEach(c=>{c.moveBlend=damp(c.moveBlend||0,0,6,dt);c.walk*=Math.exp(-dt*8);c.sprintBlend=damp(c.sprintBlend||0,0,6,dt)});return}
  const speed=(keys.ShiftLeft||keys.ShiftRight||mobileMove.run||touchMove.run||gamepadSprint||(Math.abs(padMove.ly)>.82))?9.2:5.2;
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw),dx=-sin*forward+cos*side,dz=-cos*forward-sin*side;
  const length=Math.hypot(dx,dz)||1,active=activeCharacter();
+ const previousX=active.root.position.x,previousZ=active.root.position.z;
  active.root.position.x+=dx/length*speed*dt;active.root.position.z+=dz/length*speed*dt;
- if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,54)}else{const d=Math.hypot(active.root.position.x,active.root.position.z);if(d>27){active.root.position.x*=27/d;active.root.position.z*=27/d}}
+ if(state.realm==='forest'){active.root.position.x=clamp(active.root.position.x,-28,28);active.root.position.z=clamp(active.root.position.z,-31,54)}
+ else if(!skyWalkable(active.root.position.x,active.root.position.z)){active.root.position.x=previousX;active.root.position.z=previousZ}
  syncActiveCharacterPosition();
- const moveAngle=Math.atan2(dx,dz);
- party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}else{const companions=party.map((p,pIndex)=>pIndex).filter(pIndex=>pIndex!==activeCharacterIndex);const slot=companions.indexOf(i);const lateral=(slot===0?-1.05:1.05);const forwardX=Math.sin(moveAngle)*1.5,forwardZ=Math.cos(moveAngle)*1.5;const tx=active.root.position.x-forwardX+Math.cos(moveAngle)*lateral,tz=active.root.position.z-forwardZ-Math.sin(moveAngle)*lateral;c.root.position.x=damp(c.root.position.x,tx,7.5,dt);c.root.position.z=damp(c.root.position.z,tz,7.5,dt);c.root.rotation.y=damp(c.root.rotation.y,moveAngle,10,dt)}c.moveBlend=damp(c.moveBlend||0,1,7,dt);c.walk+=dt*(speed*.9);c.rig.position.y=Math.abs(Math.sin(c.walk*2.2))*.055;c.arms[0].rotation.x=Math.sin(c.walk*2.2)*.48;c.arms[1].rotation.x=-Math.sin(c.walk*2.2)*.48;c.legs[0].rotation.x=-Math.sin(c.walk*2.2)*.55;c.legs[1].rotation.x=Math.sin(c.walk*2.2)*.55});
+ const moveAngle=Math.atan2(dx,dz),faceAngle=moveAngle+Math.PI;
+ party.forEach((c,i)=>{if(c===active){c.root.rotation.y=damp(c.root.rotation.y,faceAngle,10,dt)}else{const companions=party.map((p,pIndex)=>pIndex).filter(pIndex=>pIndex!==activeCharacterIndex);const slot=companions.indexOf(i);const lateral=(slot===0?-1.05:1.05);const forwardX=Math.sin(moveAngle)*1.5,forwardZ=Math.cos(moveAngle)*1.5;const tx=active.root.position.x-forwardX+Math.cos(moveAngle)*lateral,tz=active.root.position.z-forwardZ-Math.sin(moveAngle)*lateral;c.root.position.x=damp(c.root.position.x,tx,7.5,dt);c.root.position.z=damp(c.root.position.z,tz,7.5,dt);c.root.rotation.y=damp(c.root.rotation.y,faceAngle,10,dt)}c.moveBlend=damp(c.moveBlend||0,1,7,dt);c.sprintBlend=damp(c.sprintBlend||0,speed>7?1:0,6,dt);c.walk+=dt*(speed*.9)});
  // Resolve capsule-like horizontal overlaps between every pair of characters.
  for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++){const a=party[i].root.position,b=party[j].root.position;const dx=b.x-a.x,dz=b.z-a.z;const distance=Math.hypot(dx,dz);if(distance<1.05&&distance>0){const push=(1.05-distance)*.5;b.x+=dx/distance*push;b.z+=dz/distance*push;a.x-=dx/distance*push;a.z-=dz/distance*push}else if(distance===0){b.x+=.525;a.x-=.525}}
 }
 const desiredCamera=new THREE.Vector3(),cameraLook=new THREE.Vector3();
-function updateCamera(dt){if(state.cinematic)return;const target=activeCharacter().root.position;desiredCamera.set(target.x+Math.sin(state.yaw)*6.3,target.y+3.2,target.z+Math.cos(state.yaw)*6.3);camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));cameraLook.set(target.x-Math.sin(state.yaw)*1.2,target.y+1.25+state.pitch*2,target.z-Math.cos(state.yaw)*1.2);camera.lookAt(cameraLook)}
+function updateCamera(dt){
+ if(state.cinematic)return;
+ const target=activeCharacter().root.position;
+ desiredCamera.set(target.x+Math.sin(state.yaw)*6.3,target.y+3.2,target.z+Math.cos(state.yaw)*6.3);
+ camera.position.lerp(desiredCamera,1-Math.exp(-dt*9));
+ cameraLook.set(target.x-Math.sin(state.yaw)*1.2,target.y+1.25+state.pitch*2,target.z-Math.cos(state.yaw)*1.2);
+ if(combatState.shakeTime>0){
+  const t=performance.now()*.001,amp=combatState.shakeStrength*clamp(combatState.shakeTime/.26,0,1);
+  camera.position.x+=Math.sin(t*91)*amp;
+  camera.position.y+=Math.cos(t*73)*amp*.7;
+  cameraLook.x+=Math.sin(t*57)*amp*.45;
+  cameraLook.y+=Math.cos(t*67)*amp*.45;
+ }
+ camera.lookAt(cameraLook);
+}
 function startCinematic(){
   if(state.cinematic)return;
   let cutsceneSeen=false;try{cutsceneSeen=localStorage.getItem('thePortalState')==='sky'}catch(_){}
@@ -1562,6 +1850,24 @@ function enterSkyRealm(){
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.prompt.classList.remove('visible');
  grantXp(350);
 }
+function completeChapter(){
+ if(state.completed||state.realm!=='sky')return;
+ state.completed=true;
+ mobileControls?.classList.remove('playing');
+ ui.arrival.classList.add('hidden');
+ ui.complete.classList.remove('hidden');
+ ui.missionTitle.textContent='The world beyond';
+ ui.missionNote.textContent='Chapter One complete. The island has only begun to stir.';
+ ui.progress.style.width='100%';
+ ui.prompt.classList.remove('visible');
+ showToast('Chapter One complete');
+}
+function updateSkyCompletion(){
+ if(state.realm!=='sky'||state.completed||state.cinematic)return;
+ if(!ui.arrival.classList.contains('hidden'))return;
+ const pos=activeCharacter().root.position;
+ if(Math.hypot(pos.x-4,pos.z+66)<7.6)completeChapter();
+}
 function updateCinematic(dt){
  if(!state.cinematic)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
  const ci=t<7?0:t<14?1:t<21?2:3;ui.caption.textContent=cinematicCaptions[ci];document.querySelector('#scene-number').textContent=`${String(ci+1).padStart(2,'0')} — 04`;
@@ -1573,27 +1879,98 @@ function updateCinematic(dt){
  else{camera.position.lerp(new THREE.Vector3(3,7.4,-64.8+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(vortexCenter.clone().add(V(0,-.15,0)))}
  if(t>=duration)finishCinematic();
 }
+function animateCharacter(c,index,dt,elapsed){
+ c.pose.attack=damp(c.pose.attack,0,10,dt);
+ c.pose.spell=damp(c.pose.spell,0,8,dt);
+ c.pose.impact=damp(c.pose.impact,0,12,dt);
+ c.weaponKick=damp(c.weaponKick||0,0,10,dt);
+ if(c.dodge>0)c.dodge=Math.max(0,c.dodge-dt);
+ if(c.jump>0)c.jump=Math.max(0,c.jump-dt);
+ if(c.castHop>0)c.castHop=Math.max(0,c.castHop-dt);
+ const jumpBell=c.jump>0?Math.sin(clamp(c.jump/.42,0,1)*Math.PI)*.42:0;
+ const castBell=c.castHop>0?Math.sin(clamp(c.castHop/.24,0,1)*Math.PI)*.2:0;
+ const attack=c.pose.attack,spell=c.pose.spell,impact=c.pose.impact;
+ const move=clamp(c.moveBlend||0,0,1),sprint=clamp(c.sprintBlend||0,0,1),idle=1-move;
+ const phase=index*1.73,cycle=c.walk*2.2,swing=Math.sin(cycle);
+ const dodgeT=c.dodge>0?clamp(c.dodge/.42,0,1):0,dodgeBell=Math.sin(dodgeT*Math.PI);
+ const stride=.55+sprint*.35;
+ // The barrier cutscene drives its own arm/spine poses; let it keep control while weapons still animate.
+ if(!(state.cinematic&&state.barrierCutscene)){
+ // Articulated legs: hip swing plus knee flexion.
+ c.legs[0].rotation.x=damp(c.legs[0].rotation.x,-swing*stride*move+dodgeBell*.5,14,dt);
+ c.legs[1].rotation.x=damp(c.legs[1].rotation.x,swing*stride*move+dodgeBell*.5,14,dt);
+ if(c.knees){
+  c.knees[0].rotation.x=damp(c.knees[0].rotation.x,-((Math.max(0,-swing)*.62+sprint*.18)*move+dodgeBell*.95),14,dt);
+  c.knees[1].rotation.x=damp(c.knees[1].rotation.x,-((Math.max(0,swing)*.62+sprint*.18)*move+dodgeBell*.95),14,dt);
+ }
+ // Articulated arms: shoulder swing plus elbow flexion and class cast poses.
+ let armL=swing*(.48+sprint*.22)*move,armR=-swing*(.48+sprint*.22)*move;
+ let elbowL=.1+Math.max(0,-swing)*.32*move+sprint*.32*move+idle*.02;
+ let elbowR=.1+Math.max(0,swing)*.32*move+sprint*.32*move+idle*.02;
+ if(index===0){armR+=attack*1.15+spell*.25;armL+=attack*.55+spell*.15;elbowR+=attack*.12;elbowL+=attack*.5}
+ else if(index===1){armR+=attack*1.15+spell*.35;armL+=attack*.95+spell*.35;elbowR+=attack*.25;elbowL+=attack*.3}
+ else{armR+=attack*.55+spell*1.0;armL+=attack*.15+spell*.45;elbowR+=spell*.35;elbowL+=spell*.2}
+ armL+=dodgeBell*.75;armR+=dodgeBell*.75;elbowL+=dodgeBell*.85;elbowR+=dodgeBell*.85;
+ c.arms[0].rotation.x=damp(c.arms[0].rotation.x,armL,14,dt);
+ c.arms[1].rotation.x=damp(c.arms[1].rotation.x,armR,14,dt);
+ c.arms[0].rotation.z=damp(c.arms[0].rotation.z,-.05+Math.sin(elapsed*1.1+phase)*.012*idle+spell*.03,8,dt);
+ c.arms[1].rotation.z=damp(c.arms[1].rotation.z,.05+Math.sin(elapsed*1.1+phase+1)*.012*idle-spell*.03,8,dt);
+ if(c.forearms){
+  c.forearms[0].rotation.x=damp(c.forearms[0].rotation.x,elbowL,12,dt);
+  c.forearms[1].rotation.x=damp(c.forearms[1].rotation.x,elbowR,12,dt);
+ }
+ // Breathing, walk bob, sprint lean and dodge roll.
+ const bob=Math.abs(Math.sin(cycle))*.04*move+Math.sin(elapsed*1.7+phase)*.008*idle+Math.sin(elapsed*3.4+phase)*.006*move;
+ c.rig.position.y=damp(c.rig.position.y,c.baseRigY+bob+spell*.1+dodgeBell*.13+jumpBell+castBell,12,dt);
+ c.rig.rotation.x=damp(c.rig.rotation.x,-sprint*.12*move-dodgeBell*.35+spell*.02,8,dt);
+ c.rig.rotation.z=damp(c.rig.rotation.z,spell*(index%2?-.12:.12)-impact*.05+Math.sin(elapsed*.9+phase)*.01*idle,8,dt);
+ // Head look, breathing and cast focus.
+ c.headPivot.rotation.y=damp(c.headPivot.rotation.y,Math.sin(elapsed*.45+phase)*.16*idle+spell*(index===0?.18:index===1?-.12:.05),6,dt);
+ c.headPivot.rotation.x=damp(c.headPivot.rotation.x,impact*.08-spell*.12+Math.sin(elapsed*1.2+phase)*.02*idle,8,dt);
+ // Weapon-specific poses and recoil.
+ if(c.weaponPivot){
+  let wx=0,wz=0;
+  if(index===0){wx=-attack*1.27-spell*.2;wz=-attack*.12}
+  else if(index===1){wx=attack*.7+spell*.3;wz=attack*.5}
+  else{wx=-attack*.3-spell*.45;wz=spell*.18}
+  wx+=(c.weaponKick||0)*.3;
+  c.weaponPivot.rotation.x=damp(c.weaponPivot.rotation.x,wx,16,dt);
+  c.weaponPivot.rotation.z=damp(c.weaponPivot.rotation.z,wz,16,dt);
+ }
+ if(c.leftWeaponPivot){
+  c.leftWeaponPivot.rotation.x=damp(c.leftWeaponPivot.rotation.x,attack*.65+spell*.25+(c.weaponKick||0)*.22,16,dt);
+  c.leftWeaponPivot.rotation.z=damp(c.leftWeaponPivot.rotation.z,-attack*.5,16,dt);
+ }
+ if(c.coatTails)c.coatTails.forEach(tail=>{
+  const sway=c.moveBlend||0,k=(tail.amp||.1)*4,phase=tail.phase||0;
+  tail.pivot.rotation.x=tail.baseX+Math.sin(c.walk*2.2+phase)*.16*k*sway+Math.sin(elapsed*1.5+phase)*.025*k;
+  tail.pivot.rotation.z=tail.baseZ+Math.cos(c.walk*2.2+phase*.8)*.10*k*sway+Math.sin(elapsed*1.2+phase)*.012;
+ });
+ }
+ // Staff aura, shards and revolver muzzle flash.
+ const fx=c.weaponFX;
+ if(fx&&fx.aura){
+  const pos=fx.aura.geometry.attributes.position,seeds=fx.auraSeeds;
+  for(let i=0;i<pos.count;i++){const seed=seeds[i*2],speed=.6+(i%4)*.14,r=.075+(i%3)*.018;pos.setXYZ(i,Math.cos(elapsed*speed+seed)*r,Math.sin(elapsed*speed*1.3+seed)*.075+(i%5)*.008,Math.sin(elapsed*speed+seed)*r)}
+  pos.needsUpdate=true;
+  fx.crystal.rotation.y+=dt*(.8+spell*4);
+  fx.core.rotation.y-=dt*(1.2+spell*5);
+  fx.shards.forEach((s,i)=>{const a=elapsed*(.7+i*.12)+i*2.1;s.position.x=Math.cos(a)*(.1+i*.015);s.position.z=Math.sin(a)*(.1+i*.015);s.position.y=1.37+Math.sin(elapsed*1.3+i)*.05;s.rotation.y+=dt*(.8+i*.2)});
+  fx.light.intensity=3.4+Math.sin(elapsed*3.1)*1.1+spell*4;
+ }
+ if(fx&&fx.flashTime!==undefined&&fx.flashTime>0){
+  fx.flashTime=Math.max(0,fx.flashTime-dt);
+  const on=fx.flashTime>0;
+  fx.flash.visible=on;fx.flashCone.visible=on;
+  fx.flash.material.opacity=on?clamp(fx.flashTime/.07,0,1):0;
+  fx.light.intensity=on?12:0;fx.light.visible=on;
+ }
+}
 function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;magicalForest?.update(dt,elapsed);portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
  const fp=forestMotePositions,s=forestMoteSeeds;for(let i=0;i<forestMoteCount;i++){const j=i*3,k=i*4;fp[j]=forestMoteBaseX[i]+Math.sin(elapsed*s[k+1]*.37+s[k])*s[k+2]*.75;fp[j+1]=forestMoteBaseY[i]+Math.sin(elapsed*s[k+1]+s[k])*s[k+2];fp[j+2]=forestMoteBaseZ[i]+Math.cos(elapsed*s[k+1]*.31+s[k])*s[k+2]*.55}forestMoteGeo.attributes.position.needsUpdate=true;
  const sp=skyMotePositions,ss=skyMoteSeeds;for(let i=0;i<skyMoteCount;i++){const j=i*3;sp[j+1]=ss[j+2]+Math.sin(elapsed*ss[j+1]+ss[j])*.55}skyMoteGeo.attributes.position.needsUpdate=true;
  staffCrystalMeshes.forEach(crystal=>{crystal.material.emissiveIntensity=1.45+Math.sin(elapsed*2.2)*.32;});
- party.forEach((c,index)=>{
-  c.pose.attack=damp(c.pose.attack,0,10,dt);c.pose.spell=damp(c.pose.spell,0,8,dt);c.pose.impact=damp(c.pose.impact,0,12,dt);
-  const attack=c.pose.attack,spell=c.pose.spell,impact=c.pose.impact;
-  c.headPivot.rotation.y=damp(c.headPivot.rotation.y,spell*(!index?.18:-.12)+(rand()<.0001?(.5-rand())*.12:0),7,dt);
-  c.headPivot.rotation.x=damp(c.headPivot.rotation.x,impact*.08-spell*.12,8,dt);
-  c.weaponPivot.rotation.x=damp(c.weaponPivot.rotation.x,-attack*(index===1?.85:index===0?1.35:.65)-spell*.25,12,dt);
-  c.weaponPivot.rotation.z=damp(c.weaponPivot.rotation.z,attack*(index===0?-.9:.35)+spell*(index===2?.18:-.12),12,dt);
-  c.rig.rotation.z=damp(c.rig.rotation.z,spell*(index%2?-.12:.12)-impact*.05,8,dt);
-  c.rig.position.y=damp(c.rig.position.y,c.baseRigY+spell*.12,10,dt);
-  c.arms[0].rotation.x=damp(c.arms[0].rotation.x,-attack*(.8+index*.12)-spell*.65,12,dt);
-  c.arms[1].rotation.x=damp(c.arms[1].rotation.x,-attack*(index===1?1.55:index===0?1.2:.75)-spell*.55,12,dt);
-  if(c.coatTails)c.coatTails.forEach(tail=>{
-   const sway=c.moveBlend||0,k=(tail.amp||.1)*4,phase=tail.phase||0;
-   tail.pivot.rotation.x=tail.baseX+Math.sin(c.walk*2.2+phase)*.16*k*sway+Math.sin(elapsed*1.5+phase)*.025*k;
-   tail.pivot.rotation.z=tail.baseZ+Math.cos(c.walk*2.2+phase*.8)*.10*k*sway+Math.sin(elapsed*1.2+phase)*.012;
-  });
- });
+ party.forEach((c,index)=>animateCharacter(c,index,dt,elapsed));
  updateCombatEffects(dt,elapsed);
 }
 function startBarrierCutscene(solo=false){
@@ -1729,13 +2106,18 @@ function updateActionHud(dt=0){
 }
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;
+ const rawDt=Math.min(clock.getDelta(),.05),elapsed=clock.elapsedTime;
+ if(combatState.hitStop>0)combatState.hitStop=Math.max(0,combatState.hitStop-rawDt);
+ const dt=combatState.hitStop>0?0:rawDt;
+ combatState.shakeTime=Math.max(0,(combatState.shakeTime||0)-rawDt);
+ combatState.shakeStrength=(combatState.shakeStrength||0)*Math.exp(-rawDt*5);
  updateMovement(dt);
  if(!state.paused){
-  updateCamera(dt);
+  updateCamera(rawDt);
   updateCinematic(dt);
   updateBarrierCutscene(dt);
   updatePortalAndWorld(dt,elapsed);
+  updateSkyCompletion();
   daylightWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;if(w.type==='deer'||w.type==='rabbit'){w.mesh.position.x=damp(w.mesh.position.x,w.base.x+Math.sin(wave)*w.range,2,dt);w.mesh.position.z=damp(w.mesh.position.z,w.base.z+Math.cos(wave*.7)*w.range*.45,2,dt);w.mesh.rotation.y=Math.atan2(Math.cos(wave)*w.range,-Math.sin(wave*.7)*w.range*.45)}else{w.mesh.position.x=w.base.x+Math.sin(wave)*w.range;w.mesh.position.y=w.base.y+Math.sin(wave*1.7)*.45;w.mesh.position.z=w.base.z+Math.cos(wave*.8)*w.range*.7;w.mesh.rotation.y=-wave;if(w.mesh.children[1])w.mesh.children[1].rotation.z=Math.PI/2+Math.sin(elapsed*8+i)*.55;if(w.mesh.children[2])w.mesh.children[2].rotation.z=Math.PI/2-Math.sin(elapsed*8+i)*.55}});
   pondWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;w.mesh.position.y=w.base.y+(w.type==='frog'?Math.max(0,Math.sin(wave*2))*.04:Math.sin(wave)*.012);if(w.type==='frog'){w.mesh.position.x=w.base.x+Math.sin(wave*.7)*w.range;w.mesh.position.z=w.base.z+Math.cos(wave*.5)*w.range;w.mesh.rotation.y=Math.sin(wave)*.5}});
   reptileWildlife.forEach((w,i)=>{const wave=elapsed*w.speed+w.phase;w.mesh.position.x=w.base.x+Math.sin(wave)*w.range;w.mesh.position.z=w.base.z+Math.cos(wave*.65)*w.range*.35;w.mesh.rotation.y=-wave*.45;if(w.type==='snake')w.mesh.children.forEach((seg,j)=>{seg.position.z=Math.sin(wave*2+j*.9)*.08})});
