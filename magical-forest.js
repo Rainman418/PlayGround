@@ -602,7 +602,7 @@ export function buildMagicalForest(ctx){
     return canvasTex(c,true);
   }
 
-  const runeBlue=mat('#8fe6ff',.3,.1,{emissive:'#238eea',emissiveIntensity:2.3});
+  const runeBlue=mat('#8fe6ff',.3,.1,{emissive:'#238eea',emissiveIntensity:1.7});
   const lanternGlass=mat('#ffd68c',.25,0,{emissive:'#ffa43a',emissiveIntensity:3.4});
   const lanternGlassCool=mat('#9fe7ff',.25,0,{emissive:'#36b8ff',emissiveIntensity:2.8});
   const leafMatA=new THREE.MeshStandardMaterial({map:leafTexA,alphaTest:.36,side:THREE.DoubleSide,roughness:.84,metalness:0,color:'#ffffff',emissive:'#0c220f',emissiveIntensity:.22});
@@ -919,38 +919,50 @@ export function buildMagicalForest(ctx){
 
   // Grand weathered arch and living runes framing the existing portal.
   const portalArch=new THREE.Group();portalRig.add(portalArch);
-  const archStoneMat=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:1,metalness:0,color:'#93a1ac'});
-  const archStoneLite=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:1,metalness:0,color:'#bcc9cd'});
-  const archRadius=3.28,archSquash=1.45,archBlocks=15;
+  const archStoneMat=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:.96,metalness:0,color:'#d3e0e6',emissive:'#0d1b2b',emissiveIntensity:.42});
+  const archStoneLite=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:.96,metalness:0,color:'#eef5f7',emissive:'#0d1b2b',emissiveIntensity:.46});
+  const archRuneMat=new THREE.MeshBasicMaterial({color:'#3b86ff'});
+  const archRuneSoft=new THREE.MeshBasicMaterial({color:'#2b56b8'});
+  const archRuneViolet=new THREE.MeshBasicMaterial({color:'#9d7bff'});
+  const archShardMat=new THREE.MeshBasicMaterial({color:'#bfe3ff'});
+  const archSpring=0.95,archRadius=2.05,archSquash=1.12,archBlocks=13,archFaceY=1.36;
+  // Grounding dais: links the top of the forest stair to the threshold.
+  addBox(portalArch,3.9,.58,3.05,archStoneMat,0,-.24,.85).receiveShadow=true;
+  addBox(portalArch,4.12,.16,3.22,archStoneLite,0,.04,.85).receiveShadow=true;
+  addBox(portalArch,3.0,1.95,1.9,archStoneMat,0,-1.3,.35).receiveShadow=true;
+  addBox(portalArch,3.5,.3,2.2,archStoneLite,0,-2.25,.2).receiveShadow=true;
+  // Massive overlapping voussoir stones.
   for(let i=0;i<archBlocks;i++){
-    const a=.105+(i/(archBlocks-1))*(Math.PI-.21),keystone=i===7;
-    const block=addBox(portalArch,keystone?.86:.78,keystone?1.2:1.0,keystone?1.5:1.16,i%2?archStoneMat:archStoneLite,Math.cos(a)*archRadius,Math.sin(a)*archRadius*archSquash+.1,i%2?.06:-.02,0,0,a-Math.PI/2,i%3===0?false:true,true);
-    block.rotation.y=(i%3-1)*.035;
+    const a=.11+(i/(archBlocks-1))*(Math.PI-.22),keystone=i===6;
+    const block=addBox(portalArch,keystone?.94:.8,keystone?1.34:1.06,keystone?1.66:1.52,i%2?archStoneMat:archStoneLite,Math.cos(a)*archRadius,archSpring+Math.sin(a)*archRadius*archSquash,i%2?.07:-.03,0,0,a-Math.PI/2,i%3===0?false:true,true);
+    block.rotation.y=(i%3-1)*.028;
   }
   for(const side of [-1,1]){
-    const col=addCyl(portalArch,.55,.72,3.95,12,side>0?archStoneMat:archStoneLite,side*archRadius,-1.38,0);col.castShadow=true;col.receiveShadow=true;
-    addBox(portalArch,1.8,.46,1.62,archStoneLite,side*archRadius,-3.22,0);addBox(portalArch,1.78,.38,1.58,archStoneMat,side*archRadius,.5,0);
-    const cobble=addCyl(portalArch,.72,.86,.34,10,materials.moss,side*archRadius,-3.5,0,0,0,0,false,true);
-    for(let j=0;j<4;j++){const band=addBox(portalArch,1.2,.09,1.28,archStoneMat,side*archRadius,-2.7+j*.92,0,0,0,(j%2?.04:-.02)*side,false,false);band.receiveShadow=true;}
-    for(let j=0;j<4;j++){const glyph=makeMesh(new THREE.OctahedronGeometry(.075,0),j%2?runeBlue:materials.lilac,portalArch);glyph.position.set(side*(archRadius-.63),-1.9+j*.72,.22);glyph.scale.set(.6,1.9,.5);glyph.rotation.z=side*.2;}
+    const col=addCyl(portalArch,.5,.66,3.15,12,side>0?archStoneMat:archStoneLite,side*archRadius,-.85,0);col.castShadow=true;col.receiveShadow=true;
+    addBox(portalArch,1.72,.44,1.62,archStoneLite,side*archRadius,-2.2,0);addBox(portalArch,1.78,.36,1.68,archStoneMat,side*archRadius,.72,0);
+    const cobble=addCyl(portalArch,.68,.82,.34,10,materials.moss,side*archRadius,-2.42,0,0,0,0,false,true);
+    for(let j=0;j<5;j++){const band=addBox(portalArch,1.06,.09,1.24,archStoneMat,side*archRadius,-1.7+j*.5,.02,0,0,(j%2?.04:-.02)*side,false,false);band.receiveShadow=true;}
+    for(let j=0;j<5;j++){const glyph=makeMesh(new THREE.OctahedronGeometry(.07,0),j%2?archRuneMat:archRuneViolet,portalArch);glyph.position.set(side*(archRadius-.52),-1.62+j*.5,.6);glyph.scale.set(.55,1.5,.45);glyph.rotation.z=side*.2;}
+    addLantern(portalArch,side*archRadius,1.34,1.08,{scale:1.05,light:false,hang:.62});
   }
-  const archGlowRing=new THREE.Mesh(new THREE.TorusGeometry(2.72,.055,6,72),runeBlue);archGlowRing.scale.y=1.5;archGlowRing.position.z=.68;portalArch.add(archGlowRing);
-  const archOuterRing=new THREE.Mesh(new THREE.TorusGeometry(3.92,.036,5,72),materials.cyanGlow);archOuterRing.scale.y=1.45;archOuterRing.position.set(0,.08,.35);portalArch.add(archOuterRing);
-  for(let i=0;i<17;i++){
-    const a=.18+i/16*(Math.PI-.36),r=2.66,glyph=makeMesh(new THREE.OctahedronGeometry(.065+(i%3)*.018,0),i%3?runeBlue:materials.lilac,portalArch);
-    glyph.position.set(Math.cos(a)*r,.1+Math.sin(a)*r*1.44,.72);glyph.scale.set(.7,1.7,.55);glyph.rotation.z=a-Math.PI/2;
+  // Rune-inlaid rings carved into the face of the arch.
+  const archGlowRing=new THREE.Mesh(new THREE.TorusGeometry(2.45,.045,6,72),archRuneMat);archGlowRing.scale.setScalar(.665);archGlowRing.position.set(0,archFaceY,.86);portalArch.add(archGlowRing);
+  const archOuterRing=new THREE.Mesh(new THREE.TorusGeometry(2.4,.034,5,72),archRuneSoft);archOuterRing.scale.set(1.07,1.2,1);archOuterRing.position.set(0,archSpring,.83);portalArch.add(archOuterRing);
+  for(let i=0;i<15;i++){
+    const a=.2+i/14*(Math.PI-.4),r=1.95,glyph=makeMesh(new THREE.OctahedronGeometry(.06+(i%3)*.016,0),i%3?archRuneMat:archRuneViolet,portalArch);
+    glyph.position.set(Math.cos(a)*r,archSpring+Math.sin(a)*r*1.06,.88);glyph.scale.set(.62,1.55,.45);glyph.rotation.z=a-Math.PI/2;
   }
   // Luminous halo and drifting crystal shards around the vortex.
-  glowSprite(portalArch,0,-.05,.92,'#2f7dff',7.8,.34,3.1);
-  glowSprite(portalArch,0,-.05,1.02,'#8cdfff',3.7,.4,4.4);
-  glowSprite(portalArch,0,-.05,1.08,'#c2f2ff',1.65,.5,5.7);
+  glowSprite(portalArch,0,archFaceY,.94,'#1f5cff',4.2,.11,3.1);
+  glowSprite(portalArch,0,archFaceY,1.02,'#3f8dff',2.3,.13,4.4);
+  glowSprite(portalArch,0,archFaceY,1.08,'#8fd0ff',1.2,.17,5.7);
   const shardGroup=new THREE.Group();portalArch.add(shardGroup);
   for(let i=0;i<14;i++){
-    const a=i/14*Math.PI*2,m=makeMesh(new THREE.OctahedronGeometry(.09+(i%3)*.035,0),i%3?runeBlue:materials.crystal,shardGroup);
+    const a=i/14*Math.PI*2,m=makeMesh(new THREE.OctahedronGeometry(.07+(i%3)*.028,0),i%3?archShardMat:archRuneViolet,shardGroup);
     m.scale.set(.75,1.8+(i%2)*.5,.75);
-    portalShards.push({mesh:m,phase:a,radius:3.45+(i%4)*.26,height:(i%5-2)*.42,speed:(i%2?1:-1)*(.15+(i%3)*.08),tilt:i*.9});
+    portalShards.push({mesh:m,phase:a,radius:1.68+(i%4)*.15,height:archFaceY+(i%5-2)*.2,speed:(i%2?1:-1)*(.15+(i%3)*.08),tilt:i*.9});
   }
-  const portalCrownLight=new THREE.PointLight('#52b9ff',9,20,1.8);portalCrownLight.position.set(0,2.6,1.4);portalArch.add(portalCrownLight);
+  const portalCrownLight=new THREE.PointLight('#52b9ff',9,20,1.8);portalCrownLight.position.set(0,2.15,1.5);portalArch.add(portalCrownLight);
 
   // -------------------------------------------------------------------------
   // Bioluminescent mushroom groves, blossom drifts and the instanced foliage.
@@ -1098,10 +1110,10 @@ export function buildMagicalForest(ctx){
       m.sprite.position.z=m.base.z+Math.cos(elapsed*m.speed*.72+m.phase)*m.amp*.65;
       m.sprite.material.opacity=m.baseOpacity*(.82+.18*Math.sin(elapsed*m.speed*1.3+m.phase));
     }
-    archGlowRing.rotation.z=elapsed*.16;archOuterRing.rotation.z=-elapsed*.09;
+    archGlowRing.rotation.z=elapsed*.16;
     for(const s of portalShards){
       const a=s.phase+elapsed*s.speed;
-      s.mesh.position.set(Math.cos(a)*s.radius,s.height+Math.sin(a*1.5+elapsed*.65)*.42,.8+Math.sin(a*.8)*.5);
+      s.mesh.position.set(Math.cos(a)*s.radius,s.height+Math.sin(a*1.5+elapsed*.65)*.22,.84+Math.sin(a*.8)*.28);
       s.mesh.rotation.set(s.tilt+elapsed*.55,elapsed*1.05+a,s.tilt*.5);
     }
     portalCrownLight.intensity=8.4+Math.sin(elapsed*2.35)*2.1+Math.sin(elapsed*5.1)*.5;

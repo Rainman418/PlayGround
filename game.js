@@ -729,13 +729,41 @@ const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
 
 // The far end of the trail opens into a monumental ancient portal with a blue-purple vortex.
 const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.95);forest.add(portalRig);
-const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){vec2 p=(vUv-.5)*2.0; float r=length(p); float a=atan(p.y,p.x); float swirl=sin(a*6.0-r*18.0-uTime*3.1)+sin(a*3.0+r*22.0+uTime*2.0); float core=1.0-smoothstep(.68,1.0,r); float ring=smoothstep(.66,.92,r)*(1.0-smoothstep(.98,1.0,r)); float noise=.5+.5*sin(a*15.0+r*38.0-uTime*4.5); vec3 blue=vec3(.08,.28,.72); vec3 purple=mix(uColor,vec3(.64,.28,1.0),.55); vec3 c=mix(blue,purple,.48+.26*swirl+.18*noise); c=mix(c,vec3(.72,.88,1.0),ring*.85); float alpha=core*(.74+.22*noise)+ring*.72; gl_FragColor=vec4(c,alpha);}`});
-const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.set(1.58,2.04,1);portalFace.position.set(0,.42,.08);
-const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),mat('#7568ff',.16,.28,{emissive:'#4e36ec',emissiveIntensity:2.7}),portalRig);portalRing.scale.set(1.58,2.06,1.58);portalRing.position.y=.42;
-const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),mat('#aeeaff',.18,.12,{emissive:'#67bdf2',emissiveIntensity:1.9}),portalRig);portalOuter.scale.set(1.58,2.06,1.58);portalOuter.position.y=.42;
-const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);
-const portalLight=new THREE.PointLight('#7186ff',16,28,1.55);portalLight.position.set(0,0,3);portalRig.add(portalLight);
-const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight.position.set(0,0,1);portalRig.add(portalInnerLight);
+const portalLift=1.36,portalBaseScale=1.95;
+const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uColor:{value:new THREE.Color('#715cff')}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+ void main(){
+  vec2 p=(vUv-.5)*2.0; float r=length(p); if(r>1.0) discard;
+  float a=atan(p.y,p.x), rr=max(r,0.001), spin=uTime*1.55;
+  float armA=sin(a*3.0+log(rr+0.11)*5.2-spin);
+  float armB=sin(a*5.0-log(rr+0.16)*4.1+spin*0.72+1.3);
+  float arms=pow(max(0.0,0.5+0.5*armA),3.0);
+  float arms2=pow(max(0.0,0.5+0.5*armB),4.2);
+  float fine=0.5+0.5*sin(a*14.0+rr*26.0-spin*2.6);
+  float rim=smoothstep(0.70,0.95,r);
+  vec3 deep=vec3(0.004,0.012,0.085);
+  vec3 mid=vec3(0.012,0.055,0.42);
+  vec3 azure=vec3(0.015,0.15,0.92);
+  vec3 violet=mix(vec3(0.16,0.035,0.62),uColor*0.3,0.3);
+  vec3 ice=vec3(0.34,0.62,0.95);
+  vec3 col=mix(deep,mid,smoothstep(0.08,0.86,r));
+  col=mix(col,azure,arms*(0.28+0.60*smoothstep(0.08,0.78,r)));
+  col=mix(col,violet,arms2*0.46*(1.0-rim*0.3));
+  col=mix(col,ice,arms*arms2*rim*0.45+pow(fine,6.0)*0.16*rim);
+  float heart=1.0-smoothstep(0.0,0.20,r);
+  col=mix(col,vec3(0.08,0.36,0.92),heart*0.55);
+  float halo=exp(-pow((r-0.32)*9.0,2.0))*(0.35+0.35*armA);
+  col+=vec3(0.05,0.22,0.7)*max(halo,0.0)*0.5;
+  col*=mix(1.0,0.7,rim);
+  col+=vec3(0.16,0.42,0.9)*smoothstep(0.93,0.985,r)*(1.0-smoothstep(0.993,1.0,r))*0.42;
+  float edge=smoothstep(1.0,0.962,r);
+  gl_FragColor=vec4(col,edge*0.97);
+ }`});
+const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.set(.66,.66,1);portalFace.position.set(0,portalLift,.08);
+const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),new THREE.MeshBasicMaterial({color:'#4a7cff'}),portalRig);portalRing.scale.set(.67,.67,.67);portalRing.position.y=portalLift;
+const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),new THREE.MeshBasicMaterial({color:'#77c8ff'}),portalRig);portalOuter.scale.set(.655,.655,.655);portalOuter.position.y=portalLift;
+const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);portalStoneMat.emissive=new THREE.Color('#13202e');portalStoneMat.emissiveIntensity=.55;
+const portalLight=new THREE.PointLight('#7186ff',16,28,1.55);portalLight.position.set(0,portalLift,3);portalRig.add(portalLight);
+const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight.position.set(0,portalLift,1);portalRig.add(portalInnerLight);
 
 // Twilight forest atmosphere: deep blue fog, cyan canopy light and projected god-rays.
 scene.fog=new THREE.FogExp2('#081221',.0092);
@@ -779,7 +807,7 @@ for(const side of [-1,1]){
   const standing=makeMesh(new THREE.CylinderGeometry(.48,.64,3.8,7),portalStoneMat);standing.position.set(3+side*5.1,2.15,-72.4);standing.rotation.z=side*.07;standing.castShadow=true;forest.add(standing);
   for(let j=0;j<4;j++){const rune=makeMesh(new THREE.BoxGeometry(.055,.34,.025),materials.cyanGlow,forest);rune.position.set(3+side*5.1+(j-1.5)*.18,1.4+j*.55,-71.95);rune.rotation.z=(j%2?-.5:.5)}
 }
-const portalVortexLight=new THREE.PointLight('#79dfff',15,26,1.4);portalVortexLight.position.set(3,5.2,-71.7);forest.add(portalVortexLight);
+const portalVortexLight=new THREE.PointLight('#79dfff',15,26,1.4);portalVortexLight.position.set(3,7.4,-71.0);forest.add(portalVortexLight);
 
 // Sky realm: a broad green crown atop a vast floating island, with a sheer stone underside.
 function makeIsland(parent,x,z,r,scale=1){
@@ -1357,6 +1385,7 @@ ui.characterSelect.querySelectorAll('[data-character]').forEach(button=>button.a
   updateActionHud();
   ui.characterSelect.classList.add('hidden');
   state.started=true;
+  mobileControls?.classList.add('playing');
   ui.prompt.classList.remove('visible');
   showToast(`${party[index].name} is leading — companions will follow`);
 }));
@@ -1525,7 +1554,7 @@ function startCinematic(){
   let cutsceneSeen=false;try{cutsceneSeen=localStorage.getItem('thePortalState')==='sky'}catch(_){}
   if(cutsceneSeen){showToast('The threshold remembers you');enterSkyRealm();return}
   state.cinematic=true;state.cinematicTime=0;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';try{localStorage.setItem('thePortalState','sky')}catch(_){}
-}function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;ui.cinematic.classList.add('hidden');enterSkyRealm()}
+}function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;portalRig.scale.setScalar(portalBaseScale);ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
  state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
@@ -1536,8 +1565,12 @@ function enterSkyRealm(){
 function updateCinematic(dt){
  if(!state.cinematic)return;state.cinematicTime+=dt;const t=state.cinematicTime,duration=30;ui.cinematicFill.style.width=`${clamp(t/duration*100,0,100)}%`;
  const ci=t<7?0:t<14?1:t<21?2:3;ui.caption.textContent=cinematicCaptions[ci];document.querySelector('#scene-number').textContent=`${String(ci+1).padStart(2,'0')} — 04`;
- portalShader.uniforms.uTime.value=t;portalRig.scale.setScalar(1+Math.sin(t*4)*.055);portalLight.intensity=9+Math.sin(t*5)*3;
- if(t<9){camera.position.lerp(new THREE.Vector3(7.8,4.6,-61),1-Math.exp(-dt*2.2));camera.lookAt(portalRig.position.clone().add(V(0,-.2,.2)))}else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(3+Math.sin(orbit)*9.2,5.4,-72+Math.cos(orbit)*3.2),1-Math.exp(-dt*1.7));camera.lookAt(portalRig.position.clone().add(V(0,-1.8,.1)))}else if(t<24){camera.position.lerp(new THREE.Vector3(3,4.8,-67-(t-17)*.38),1-Math.exp(-dt*2.6));camera.lookAt(portalRig.position.clone().add(V(0,-1.55,.1)))}else{camera.position.lerp(new THREE.Vector3(3,5.1,-65+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(portalRig.position.clone().add(V(0,-1.6,.1)))}
+ portalShader.uniforms.uTime.value=t;portalRig.scale.setScalar(portalBaseScale*(1+Math.sin(t*4)*.04));portalLight.intensity=9+Math.sin(t*5)*3;
+ const vortexCenter=portalRig.position.clone().add(V(0,portalLift*portalBaseScale,0));
+ if(t<9){camera.position.lerp(new THREE.Vector3(7.6,6.0,-59.2),1-Math.exp(-dt*2.2));camera.lookAt(vortexCenter.clone().add(V(0,-.25,0)))}
+ else if(t<17){const orbit=(t-9)/8*Math.PI*1.15;camera.position.lerp(new THREE.Vector3(3+Math.sin(orbit)*9.4,6.8+Math.sin(orbit*.6)*.7,-72+Math.cos(orbit)*4.2),1-Math.exp(-dt*1.7));camera.lookAt(vortexCenter.clone().add(V(0,-.1,0)))}
+ else if(t<24){camera.position.lerp(new THREE.Vector3(3,6.9,-68.2-(t-17)*.42),1-Math.exp(-dt*2.6));camera.lookAt(vortexCenter.clone().add(V(0,-.1,0)))}
+ else{camera.position.lerp(new THREE.Vector3(3,7.4,-64.8+(t-24)*1.15),1-Math.exp(-dt*2));camera.lookAt(vortexCenter.clone().add(V(0,-.15,0)))}
  if(t>=duration)finishCinematic();
 }
 function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;magicalForest?.update(dt,elapsed);portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
