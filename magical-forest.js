@@ -661,7 +661,7 @@ export function buildMagicalForest(ctx){
   ];
   for(const spec of heroSpecs){
     const q=makeRng(spec.seed*7919+13);
-    const g=new THREE.Group();g.position.set(spec.x,0,spec.z);g.rotation.y=spec.rot||0;g.scale.setScalar(spec.s);forest.add(g);
+    const g=new THREE.Group();g.name='heroTree';g.position.set(spec.x,0,spec.z);g.rotation.y=spec.rot||0;g.scale.setScalar(spec.s);forest.add(g);
     const H=13.6+q()*2.4;
     const toWorld=v=>{const w=v.clone().multiplyScalar(spec.s).applyAxisAngle(Y_AXIS,spec.rot||0);w.x+=spec.x;w.z+=spec.z;return w};
     // Enormous fluted trunk.
@@ -755,8 +755,8 @@ export function buildMagicalForest(ctx){
     }
     const farBarkMat=new THREE.MeshStandardMaterial({map:barkMaps.map,roughnessMap:barkMaps.roughnessMap,bumpMap:barkMaps.bumpMap,bumpScale:.08,roughness:1,metalness:0,color:'#ffffff'});
     const farCrownMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.96,metalness:0});
-    buildInstances(new THREE.CylinderGeometry(.55,1.0,1,8),farBarkMat,farTrunks);
-    buildInstances(new THREE.IcosahedronGeometry(1,1),farCrownMat,farCrowns);
+    const farTrunkMesh=buildInstances(new THREE.CylinderGeometry(.55,1.0,1,8),farBarkMat,farTrunks);if(farTrunkMesh)farTrunkMesh.name='farTrunks';
+    const farCrownMesh=buildInstances(new THREE.IcosahedronGeometry(1,1),farCrownMat,farCrowns);if(farCrownMesh)farCrownMesh.name='farCrowns';
   }
 
   // Woodland treehouses, suspended rope bridges and an arched stone footbridge.
@@ -766,7 +766,7 @@ export function buildMagicalForest(ctx){
     mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(Y_AXIS,d.normalize());mesh.castShadow=true;parent.add(mesh);return mesh;
   }
   function buildTreehouse(x,y,z,s=1,rot=0,light=true){
-    const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;g.scale.setScalar(s);forest.add(g);
+    const g=new THREE.Group();g.name='treehouse';g.position.set(x,y,z);g.rotation.y=rot;g.scale.setScalar(s);forest.add(g);
     const deck=addCyl(g,3.12,2.96,.26,14,woodMat,0,0,0);deck.receiveShadow=true;
     const rim=new THREE.Mesh(new THREE.TorusGeometry(3.05,.11,6,36),woodDark);rim.rotation.x=Math.PI/2;rim.position.y=-.13;g.add(rim);
     for(let i=0;i<4;i++){
@@ -817,7 +817,7 @@ export function buildMagicalForest(ctx){
   buildTreehouse(18.55,5.72,18.7,.8,.16,false);
 
   function buildRopeBridge(a,b,sag=.55,width=1.25,planks=17){
-    const g=new THREE.Group();forest.add(g);
+    const g=new THREE.Group();g.name='ropeBridge';forest.add(g);
     const horiz=V(b.x-a.x,0,b.z-a.z),len=horiz.length(),dir=horiz.clone().normalize(),side=V(-dir.z,0,dir.x);
     const angle=Math.atan2(dir.x,dir.z);
     for(let i=0;i<planks;i++){
@@ -844,7 +844,7 @@ export function buildMagicalForest(ctx){
   buildRopeBridge(V(12.95,4.76,27.35),V(16.25,5.92,19.95),.66,1.22,17);
 
   function buildStoneFootbridge(cx,cz,span=6.8,width=2.35){
-    const g=new THREE.Group();g.position.set(cx,0,cz);forest.add(g);
+    const g=new THREE.Group();g.name='stoneBridge';g.position.set(cx,0,cz);forest.add(g);
     const rise=1.45,base=.3,n=13;
     const deckY=t=>base+rise*Math.sin(Math.PI*t);
     const slope=t=>Math.atan2(rise*Math.PI/span*Math.cos(Math.PI*t),1);
@@ -878,7 +878,7 @@ export function buildMagicalForest(ctx){
 
   // A luminous cascade beneath the footbridge spills into the right-hand stream.
   const cascadeMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:{value:0}},vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`uniform float uTime; varying vec2 vUv; void main(){float flow=vUv.y*15.0+uTime*4.8;float threads=.5+.5*sin(flow+sin(vUv.x*17.0+uTime*1.2)*1.9+sin(vUv.x*6.0-uTime*.7)*1.2);float fine=.5+.5*sin(vUv.x*78.0+uTime*2.2+sin(flow*.5)*1.4);float edge=smoothstep(0.0,.12,vUv.x)*(1.0-smoothstep(.88,1.0,vUv.x));float lip=smoothstep(1.0,.9,vUv.y);float foam=(1.0-smoothstep(0.0,.22,vUv.y))*(.5+.5*threads);vec3 c=mix(vec3(.06,.34,.48),vec3(.48,.86,.94),threads*.68+fine*.16);c=mix(c,vec3(.93,.99,1.0),foam*.75+pow(threads,4.0)*.25);float alpha=edge*(.5+.34*threads+foam*.25)*mix(.72,1.0,lip);gl_FragColor=vec4(c,alpha);}`});
-  const cascade=new THREE.Group();cascade.position.set(15.85,0,2.55);cascade.rotation.y=-.13;forest.add(cascade);
+  const cascade=new THREE.Group();cascade.name='cascade';cascade.position.set(15.85,0,2.55);cascade.rotation.y=-.13;forest.add(cascade);
   const cascadeRockMats=[materials.stone,materials.stone2,materials.moss];
   for(let i=0;i<9;i++){
     const rock=makeMesh(new THREE.DodecahedronGeometry(.72+((i*7)%5)*.16,1),cascadeRockMats[i%3],cascade);
