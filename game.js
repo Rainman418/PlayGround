@@ -1395,14 +1395,14 @@ function grantXp(amount){
 }
 function syncActiveCharacterPosition(){const active=activeCharacter();player.position.x=active.root.position.x;player.position.z=active.root.position.z}
 const spawnPositions=[-1.2,0,1.2];
-party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=Math.PI;c.tag.classList.toggle('active-character',i===0)});
+party.forEach((c,i)=>{c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=0;c.tag.classList.toggle('active-character',i===0)});
 
 // -----------------------------------------------------------------------------
 // Main-menu flow, persistent journey save, and persisted audio/graphics options.
 // -----------------------------------------------------------------------------
 let portalCutsceneSeen=false,lastAutoSaveAt=0,saveTimer=0;
 const menuRosterPositions=[V(-3.5,0,31.8),V(-2.0,0,31.0),V(-0.5,0,30.2)];
-const menuRosterRotations=[Math.PI-.12,Math.PI,Math.PI+.12];
+const menuRosterRotations=[-.32,-.29,-.25];
 
 function saveGameSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(gameSettings))}catch(_){}}
 function pixelRatioCap(){return gameSettings.quality==='low'?.85:gameSettings.quality==='balanced'?1.15:1.5}
@@ -1469,7 +1469,7 @@ function saveGame(){
   arrivalOpen:state.realm==='sky'&&!state.completed&&!ui.arrival.classList.contains('hidden'),
   characters:party.map(c=>({level:levelOf(c),xp:Math.max(0,Number(c.xp)||0)})),
   positions:party.map(c=>({x:c.root.position.x,y:c.root.position.y,z:c.root.position.z,ry:c.root.rotation.y})),
-  combat:{health:combatState.health,mana:combatState.mana,potions:combatState.potions,ammo:combatState.ammo,reserve:combatState.reserve},
+  combat:{weaponIndex:combatState.weaponIndex,health:combatState.health,mana:combatState.mana,potions:combatState.potions,ammo:combatState.ammo,reserve:combatState.reserve},
   chapter:ui.chapter?.textContent||'',missionTitle:ui.missionTitle?.textContent||'',missionNote:ui.missionNote?.textContent||'',
   location:ui.location?.textContent||'',locationSub:ui.locationSub?.textContent||'',progress:ui.progress?.style.width||''
  };
@@ -1569,7 +1569,7 @@ function prepareFreshGame(){
  activeCharacterIndex=0;combatState.weaponIndex=0;
  party.forEach((c,i)=>{
   c.classId=i;c.level=1;c.levelCap=45;c.skillDamage=classData[i].baseDamage;c.xp=0;
-  c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=Math.PI;c.root.visible=true;
+  c.root.position.set(spawnPositions[i],0,54);c.root.rotation.y=0;c.root.visible=true;
   c.moveBlend=0;c.sprintBlend=0;c.walk=0;c.dodge=0;c.jump=0;c.castHop=0;c.weaponKick=0;
   c.pose.attack=0;c.pose.spell=0;c.pose.impact=0;
   c.tag.classList.toggle('active-character',i===0);
@@ -1579,6 +1579,7 @@ function prepareFreshGame(){
  Object.assign(state,{started:true,realm:'forest',cinematic:false,cinematicTime:0,yaw:0,pitch:-.16,nearPortal:false,nearBarrier:false,paused:false,zone:'normal',barrierCutscene:false,barrierSolved:false,soloBarrier:false,completed:false});
  portalCutsceneSeen=false;
  applyGameplayVisuals(false);
+ ui.game?.classList.remove('arrival-open','chapter-complete');
  ui.cinematic.classList.add('hidden');ui.arrival.classList.add('hidden');ui.complete.classList.add('hidden');ui.pause.classList.add('hidden');
  ui.characterSelect.classList.add('hidden');ui.prompt.classList.remove('visible');ui.toast.classList.remove('visible');ui.aimReticle?.classList.add('hidden');
  ui.chapter.textContent='THE WHISPERING WOODS';ui.missionTitle.textContent='Find the strange light';ui.missionNote.textContent='The trail grows quiet ahead…';
@@ -1611,15 +1612,15 @@ function applySavedGame(save){
   const pos=save.positions[i];
   if(pos&&Number.isFinite(Number(pos.x))&&Number.isFinite(Number(pos.z))){
    c.root.position.set(Number(pos.x),Number.isFinite(Number(pos.y))?Number(pos.y):0,Number(pos.z));
-   c.root.rotation.y=Number.isFinite(Number(pos.ry))?Number(pos.ry):Math.PI;
-  }else{c.root.position.set(spawnPositions[i],0,save.realm==='sky'?18:54);c.root.rotation.y=Math.PI}
+   c.root.rotation.y=Number.isFinite(Number(pos.ry))?Number(pos.ry):0;
+  }else{c.root.position.set(spawnPositions[i],0,save.realm==='sky'?18:54);c.root.rotation.y=0}
   c.root.visible=true;c.moveBlend=0;c.sprintBlend=0;c.walk=0;c.dodge=0;c.jump=0;c.castHop=0;c.weaponKick=0;
   c.pose.attack=0;c.pose.spell=0;c.pose.impact=0;
   c.tag.classList.toggle('active-character',i===safeIndex);
  });
  const combat=save.combat||{},active=activeCharacter();
  Object.assign(combatState,{
-  weaponIndex:safeIndex,
+  weaponIndex:clamp(Number.isFinite(Number(combat.weaponIndex))?Math.floor(Number(combat.weaponIndex)):safeIndex,0,weapons.length-1),
   health:clamp(Number.isFinite(Number(combat.health))?Number(combat.health):maxHealthFor(active),1,maxHealthFor(active)),
   mana:clamp(Number.isFinite(Number(combat.mana))?Number(combat.mana):maxEnergyFor(active),0,maxEnergyFor(active)),
   potions:clamp(Number.isFinite(Number(combat.potions))?Math.floor(Number(combat.potions)):3,0,9),
@@ -1647,8 +1648,11 @@ function applySavedGame(save){
  ui.missionNote.textContent=typeof save.missionNote==='string'?save.missionNote:(sky?'Cross the ancient bridges and find the waking ruins.':'The trail grows quiet ahead…');
  ui.progress.style.width=typeof save.progress==='string'&&save.progress?save.progress:(sky?'35%':'4%');
  const arrivalOpen=sky&&!state.completed&&save.arrivalOpen!==false;
+ ui.game?.classList.remove('arrival-open','chapter-complete');
  ui.arrival.classList.toggle('hidden',!arrivalOpen);
  ui.complete.classList.toggle('hidden',!state.completed);
+ ui.game?.classList.toggle('arrival-open',arrivalOpen);
+ ui.game?.classList.toggle('chapter-complete',!!state.completed);
  mobileControls?.classList.toggle('playing',!state.completed);
  syncActiveCharacterPosition();
  const switchName=document.querySelector('#switch-character-name');if(switchName)switchName.textContent=activeCharacter().name;
@@ -1764,6 +1768,11 @@ window.addEventListener('keydown',e=>{
     if(state.cinematic)state.barrierCutscene?finishBarrierCutscene():finishCinematic();
     else togglePause();
   }
+  if(e.code==='Tab'&&!menuMode&&state.started){
+    e.preventDefault();
+    if(!e.repeat&&!state.cinematic&&!state.paused)switchCharacter();
+    return;
+  }
   if(e.repeat||!state.started)return;
   if(e.code==='KeyE')performInteract();
   if(e.code==='KeyF')performAttack();
@@ -1838,7 +1847,7 @@ function setInputMode(mode){
   if(controlsHint&&changed){
     if(mode==='playstation'||mode==='xbox'||mode==='generic'){
       controlsHint.innerHTML=`<span>LS</span> MOVE <i>·</i> <span>RS</span> LOOK <i>·</i> <span>${labels[7]}</span> ATTACK <i>·</i> <span>${labels[0]}</span> JUMP <i>·</i> <span>${labels[1]}</span> DODGE <i>·</i> <span>${labels[8]}</span> PAUSE`;
-    }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>Q G V</span> SKILLS <i>·</i> <span>SHIFT</span> RUN';
+    }else controlsHint.innerHTML='<span>W A S D</span> MOVE <i>·</i> <span>Q G V</span> SKILLS <i>·</i> <span>SHIFT</span> RUN <i>·</i> <span>TAB</span> SWITCH';
   }
   if(mobileControls)mobileControls.classList.remove('controller-hidden');
 }
@@ -2159,6 +2168,7 @@ for(const button of document.querySelectorAll('[data-spell-button]')){
 }
 
 function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('visible');state.lastToast=performance.now()}
+ui.classBadge?.addEventListener('click',()=>{if(state.started&&!menuMode&&!state.cinematic&&!state.paused)switchCharacter()});
 ui.start.addEventListener('click',()=>beginJourney());
 ui.continueJourney?.addEventListener('click',()=>continueJourney());
 ui.settingsToggle?.addEventListener('click',e=>{
@@ -2204,7 +2214,7 @@ ui.characterSelect.querySelectorAll('[data-barrier-mode]').forEach(button=>butto
 }));
 ui.resume?.addEventListener('click',()=>{if(state.paused)togglePause()});
 ui.skip.addEventListener('click',()=>{if(state.barrierCutscene)finishBarrierCutscene();else finishCinematic()});
-ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering')});
+ui.continue.addEventListener('click',()=>{ui.arrival.classList.add('hidden');ui.game?.classList.remove('arrival-open');ui.missionTitle.textContent='Explore the shattered sky';ui.missionNote.textContent='Cross the ancient bridges and find the waking ruins.';player.position.set(0,0,18);state.yaw=0;showToast('The island is answering')});
 ui.playAgain.addEventListener('click',()=>{
  if(saveTimer){clearTimeout(saveTimer);saveTimer=0}
  menuMode=true;state.started=false;state.cinematic=false;
@@ -2388,18 +2398,19 @@ function startCinematic(){
   if(portalCutsceneSeen){showToast('The threshold remembers you');enterSkyRealm();return}
   state.cinematic=true;state.cinematicTime=0;portalCutsceneSeen=true;ui.cinematic.classList.remove('hidden');ui.prompt.classList.remove('visible');ui.missionTitle.textContent='The threshold opens';ui.missionNote.textContent='Keep close. Don’t look away.';ui.progress.style.width='100%';
 }
-function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;portalRig.scale.setScalar(portalBaseScale);ui.cinematic.classList.add('hidden');enterSkyRealm()}
+function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;portalRig.scale.setScalar(portalBaseScale);portalLight.intensity=16;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
  state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
- ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.prompt.classList.remove('visible');
+ ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.game?.classList.remove('chapter-complete');ui.game?.classList.add('arrival-open');ui.prompt.classList.remove('visible');
  grantXp(350);
  portalCutsceneSeen=true;queueSave();
 }
 function completeChapter(){
  if(state.completed||state.realm!=='sky')return;
  state.completed=true;
+ ui.game?.classList.remove('arrival-open');ui.game?.classList.add('chapter-complete');
  mobileControls?.classList.remove('playing');
  ui.arrival.classList.add('hidden');
  ui.complete.classList.remove('hidden');
@@ -2538,6 +2549,7 @@ function finishBarrierCutscene(){
     party.forEach((c,i)=>c.root.position.set([-1.15,0,1.15][i],0,barrierZ-4.8));
   }
   syncActiveCharacterPosition();
+  party.forEach(c=>{c.root.rotation.y=0;c.rig.rotation.z=0});
   state.cinematic=false;state.barrierCutscene=false;state.cinematicTime=0;state.barrierSolved=true;state.zone='magical';
   state.nearBarrier=false;state.yaw=0;
   ui.cinematic.classList.add('hidden');ui.progress.style.width='0%';ui.prompt.classList.remove('visible');
@@ -2562,7 +2574,7 @@ function updateBarrierCutscene(dt){
   for(const c of targets){
     c.root.position.x=damp(c.root.position.x,targets.length===1?c.root.position.x:0,8,dt);
     c.root.position.z=damp(c.root.position.z,barrierZ+.8,8,dt);
-    c.root.rotation.y=Math.PI;c.arms[0].rotation.x=damp(c.arms[0].rotation.x,-1.35,10,dt);c.arms[1].rotation.x=damp(c.arms[1].rotation.x,-1.35,10,dt);
+    c.root.rotation.y=0;c.arms[0].rotation.x=damp(c.arms[0].rotation.x,-1.35,10,dt);c.arms[1].rotation.x=damp(c.arms[1].rotation.x,-1.35,10,dt);
   }
   barrierRipple.material.opacity=t<1?0:clamp(Math.sin(clamp((t-1)/1.1,0,1)*Math.PI)*.9,0,.9);
   barrierRipple.scale.setScalar(1+Math.sin(t*7)*.12+(t>1?(t-1)*.48:0));barrierLight.intensity=t>1?12:0;
