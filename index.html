@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#111611">
+  <title>Verdant Oath — Idle RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">✦</div><div><div class="brand-name">VERDANT OATH</div><div class="brand-sub">CHRONICLES OF THE WILDS</div></div></div>
+      <button class="sound-btn" id="soundBtn" aria-label="Toggle sound">♫ <span>SOUND</span></button>
+    </header>
+    <section class="battle-scene" aria-label="Live battle scene">
+      <canvas id="battleCanvas" width="900" height="570"></canvas>
+      <div class="scene-vignette"></div>
+      <div class="scene-top">
+        <div class="stage-card"><span class="eyebrow">THE SUNKEN GROVE</span><strong id="stageLabel">STAGE 01 <i>·</i> WAVE 1</strong><div class="stage-progress"><span id="stageProgress"></span></div></div>
+        <div class="boss-toggle"><span id="modeLabel">FARM WAVE</span><button id="modeToggle" class="toggle" aria-label="Toggle boss mode"><i></i></button></div>
+      </div>
+      <div class="scene-bottom">
+        <div class="hero-name"><span class="hero-rank">✦ WARDEN</span><strong>LYRA <span id="heroLevel">Lv. 1</span></strong></div>
+        <div class="enemy-info"><div class="enemy-label"><span id="enemyName">MOSSBOUND SLIME</span><span id="enemyHpText">120 / 120</span></div><div class="hp-track"><span id="enemyHp"></span></div></div>
+      </div>
+      <div class="battle-notice" id="battleNotice">A new path unfolds...</div>
+    </section>
+    <section class="resource-strip">
+      <div class="resource"><span class="resource-icon gold-icon">◈</span><div><small>GOLD</small><strong id="goldValue">1,250</strong></div><button class="plus" id="goldPlus" aria-label="Gold details">+</button></div>
+      <div class="resource"><span class="resource-icon gem-icon">◆</span><div><small>MOONSTONE</small><strong id="gemValue">12</strong></div><button class="plus" id="gemPlus" aria-label="Moonstone details">+</button></div>
+      <div class="resource"><span class="resource-icon xp-icon">✧</span><div><small>EXPERIENCE</small><strong id="xpValue">0 <em>/ 100</em></strong></div></div>
+    </section>
+    <section class="hero-summary">
+      <div class="portrait"><span>♙</span><i></i></div><div class="summary-copy"><div class="summary-title">LYRA, GROVE WARDEN <span class="level-pill" id="levelPill">LV 1</span></div><div class="summary-meta"><span>⚔ <b id="attackStat">18</b> ATK</span><span>♥ <b id="hpStat">260</b> HP</span><span>⌁ <b id="dpsStat">9.0</b> DPS</span></div><div class="xp-track"><span id="xpBar"></span></div></div><button class="details-btn" id="openStats">DETAILS <span>↗</span></button>
+    </section>
+    <nav class="tabs" aria-label="Character menu">
+      <button class="tab active" data-tab="stats"><span class="tab-icon">♜</span><span>HERO</span></button>
+      <button class="tab" data-tab="gear"><span class="tab-icon">⚔</span><span>ARSENAL</span><b class="tab-dot"></b></button>
+      <button class="tab" data-tab="skills"><span class="tab-icon">✧</span><span>SKILLS</span></button>
+    </nav>
+    <section class="panel" id="statsPanel">
+      <div class="panel-heading"><div><span class="section-kicker">FORGE YOUR LEGEND</span><h2>Hero attributes</h2></div><div class="buy-modes" aria-label="Purchase quantity"><button class="buy-mode active" data-buy="1">×1</button><button class="buy-mode" data-buy="10">×10</button><button class="buy-mode" data-buy="max">MAX</button></div></div>
+      <div class="upgrade-list" id="upgradeList"></div>
+      <div class="panel-foot"><span>✦ &nbsp;Upgrades grow stronger with every level</span><button id="resetBtn" title="Reset local save">↻</button></div>
+    </section>
+    <section class="panel hidden" id="gearPanel">
+      <div class="panel-heading"><div><span class="section-kicker">RELICS OF THE OLD WORLD</span><h2>Arsenal</h2></div><div class="gear-slots"><button class="slot active" data-slot="weapon">⚔ <span>WEAPON</span></button><button class="slot" data-slot="armor">⬡ <span>ARMOR</span></button><button class="slot" data-slot="relic">◉ <span>RELIC</span></button></div></div>
+      <div class="gear-feature" id="gearFeature"></div><div class="gear-list" id="gearList"></div>
+      <div class="panel-foot"><span>✦ &nbsp;Find forgotten relics in the wilds</span></div>
+    </section>
+    <section class="panel hidden" id="skillsPanel">
+      <div class="panel-heading"><div><span class="section-kicker">THE ANCIENT ARTS</span><h2>Skills &amp; rites</h2></div><div class="auto-pill"><i></i> AUTO-CAST</div></div>
+      <div class="skill-list" id="skillList"></div>
+      <div class="panel-foot"><span>✦ &nbsp;Abilities trigger automatically in battle</span></div>
+    </section>
+    <footer class="bottom-bar"><span>✦ &nbsp;AFK rewards accumulate for up to 12 hours</span><span id="saveStatus">SAVED LOCALLY</span></footer>
+  </main>
+  <div class="modal-backdrop hidden" id="offlineModal"><div class="modal-card offline-card"><div class="modal-emblem">✧</div><div class="section-kicker">THE WILDS REMEMBER YOU</div><h2>Welcome back,<br><i>Warden.</i></h2><p class="offline-time" id="offlineTime">Away for 2h 14m</p><div class="reward-box"><div><span class="reward-icon">◈</span><span>Gold gathered</span><strong id="offlineGold">+ 0</strong></div><div><span class="reward-icon xp-reward">✧</span><span>Experience earned</span><strong id="offlineXp">+ 0 XP</strong></div></div><button class="claim-btn" id="claimRewards">CLAIM REWARDS <span>→</span></button><small class="offline-cap">Up to 12 hours of offline rewards</small></div></div>
+  <div class="toast" id="toast"></div>
+  <script src="game.js"></script>
+</body>
+</html>
