@@ -572,6 +572,7 @@ export function buildMagicalForest(ctx){
         gl_FragColor=vec4(c,1.0);
       }`
   });
+  forestSkyMat.userData.bloom=false;
   const forestSky=new THREE.Mesh(new THREE.SphereGeometry(170,32,20),forestSkyMat);forestSky.position.set(0,0,-5);forestSky.renderOrder=-20;forestSky.frustumCulled=false;forest.add(forestSky);
 
   // -------------------------------------------------------------------------
@@ -921,10 +922,10 @@ export function buildMagicalForest(ctx){
   const portalArch=new THREE.Group();portalRig.add(portalArch);
   const archStoneMat=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:.96,metalness:0,color:'#d3e0e6',emissive:'#0d1b2b',emissiveIntensity:.42});
   const archStoneLite=new THREE.MeshStandardMaterial({map:stoneMaps.map,roughnessMap:stoneMaps.roughnessMap,bumpMap:stoneMaps.bumpMap,bumpScale:.1,roughness:.96,metalness:0,color:'#eef5f7',emissive:'#0d1b2b',emissiveIntensity:.46});
-  const archRuneMat=new THREE.MeshBasicMaterial({color:'#3b86ff'});
-  const archRuneSoft=new THREE.MeshBasicMaterial({color:'#2b56b8'});
-  const archRuneViolet=new THREE.MeshBasicMaterial({color:'#9d7bff'});
-  const archShardMat=new THREE.MeshBasicMaterial({color:'#bfe3ff'});
+  const archRuneMat=new THREE.MeshBasicMaterial({color:'#3b86ff'});archRuneMat.userData.bloom=true;
+  const archRuneSoft=new THREE.MeshBasicMaterial({color:'#2b56b8'});archRuneSoft.userData.bloom=true;
+  const archRuneViolet=new THREE.MeshBasicMaterial({color:'#9d7bff'});archRuneViolet.userData.bloom=true;
+  const archShardMat=new THREE.MeshBasicMaterial({color:'#bfe3ff'});archShardMat.userData.bloom=true;
   const archSpring=0.95,archRadius=2.05,archSquash=1.12,archBlocks=13,archFaceY=1.36;
   // Grounding dais: links the top of the forest stair to the threshold.
   addBox(portalArch,3.9,.58,3.05,archStoneMat,0,-.24,.85).receiveShadow=true;
