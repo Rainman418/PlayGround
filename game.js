@@ -7,31 +7,83 @@ import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/
 import { buildMagicalForest } from './magical-forest.js';
 
 const canvas = document.querySelector('#world');
+const MAX_PIXEL_RATIO=1.5;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MAX_PIXEL_RATIO));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.24;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 
+// Selective bloom: render only the registered emissive elements into a
+// reduced-resolution HDR composer, then add that glow back to the full scene.
 const bloomComposer = new EffectComposer(renderer);
 bloomComposer.renderToScreen = false;
 bloomComposer.addPass(new RenderPass(scene,camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth,window.innerHeight),
   .56,
-  .5,
-  .78
+  .62,
+  .32
 );
 bloomComposer.addPass(bloomPass);
 
-const finalComposer = new EffectComposer(renderer);
+// The main composer carries depth textures so the atmosphere pass can layer
+// exponential mist and haze over the full scene before ACES tone mapping.
+// Each ping-pong target gets its own DepthTexture (clones share texture
+// sources, which would make sampling one target's depth while rendering the
+// other a WebGL feedback loop).
+const mainRenderTarget = new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
+mainRenderTarget.texture.name='Portal.main.color';
+const finalComposer = new EffectComposer(renderer,mainRenderTarget);
+finalComposer.renderTarget1.depthTexture=new THREE.DepthTexture(1,1);
+finalComposer.renderTarget2.depthTexture=new THREE.DepthTexture(1,1);
+finalComposer.renderTarget1.depthTexture.name='Portal.main.depthA';
+finalComposer.renderTarget2.depthTexture.name='Portal.main.depthB';
 finalComposer.addPass(new RenderPass(scene,camera));
+const atmospherePass = new ShaderPass(new THREE.ShaderMaterial({
+  uniforms:{
+    tDiffuse:{value:null},tDepth:{value:finalComposer.renderTarget2.depthTexture},
+    uNear:{value:camera.near},uFar:{value:camera.far},uTime:{value:0},
+    uNearColor:{value:new THREE.Color('#173049')},uFarColor:{value:new THREE.Color('#0b1830')},
+    uNearDensity:{value:.010},uFarDensity:{value:.006},
+    uMistAmount:{value:.12},uHazeAmount:{value:.28}
+  },
+  vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float uNear; uniform float uFar; uniform float uTime; uniform vec3 uNearColor; uniform vec3 uFarColor; uniform float uNearDensity; uniform float uFarDensity; uniform float uMistAmount; uniform float uHazeAmount; varying vec2 vUv;
+    #include <packing>
+    void main(){
+      vec4 base=texture2D(tDiffuse,vUv);
+      float depth=texture2D(tDepth,vUv).x;
+      float dist=clamp(-perspectiveDepthToViewZ(depth,uNear,uFar),0.0,uFar);
+      // Two exponential layers: low cool mist close in and deep aerial haze beyond it.
+      float mistLayer=1.0-exp(-dist*uNearDensity);
+      float hazeLayer=1.0-exp(-dist*uFarDensity);
+      // A soft mid-distance veil adds depth separation between the layers.
+      float horizon=1.0-smoothstep(0.0,0.58,abs(vUv.y-0.56));
+      float drift=0.5+0.5*sin(vUv.x*5.0+vUv.y*8.0+uTime*.06);
+      float veil=exp(-dist*uNearDensity*.5)*(1.0-exp(-dist*uNearDensity*.8))*(0.6+0.4*horizon);
+      vec3 mistColor=uNearColor*(0.94+0.06*drift);
+      vec3 col=mix(base.rgb,mistColor,mistLayer*uMistAmount);
+      col=mix(col,uFarColor,hazeLayer*uHazeAmount);
+      col=mix(col,mix(uNearColor,uFarColor,0.45),veil*0.08);
+      gl_FragColor=vec4(col,base.a);
+    }`
+}));
+finalComposer.addPass(atmospherePass);
+// EffectComposer ping-pongs buffers between passes. Always sample the depth
+// attachment of the buffer that RenderPass just rendered into, so the fog
+// pass never reads and writes the same framebuffer (WebGL feedback loop).
+const renderAtmospherePass=atmospherePass.render.bind(atmospherePass);
+atmospherePass.render=(renderer,writeBuffer,readBuffer,deltaTime,maskActive)=>{
+  atmospherePass.uniforms.tDepth.value=readBuffer.depthTexture;
+  renderAtmospherePass(renderer,writeBuffer,readBuffer,deltaTime,maskActive);
+};
 const bloomCompositePass = new ShaderPass(new THREE.ShaderMaterial({
   uniforms:{tDiffuse:{value:null},tBloom:{value:bloomComposer.renderTarget2.texture}},
   vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
@@ -43,6 +95,8 @@ finalComposer.addPass(finalOutputPass);
 
 const bloomTargets=[];
 const darkMaterial=new THREE.MeshBasicMaterial({color:'#000000'});
+const bloomBackground=new THREE.Color(0x000000);
+const bloomFog=new THREE.FogExp2(0x000000,0);
 const emissiveMask=new Set();
 const clock = new THREE.Clock();
 const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -50,9 +104,15 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const damp=(a,b,k,dt)=>THREE.MathUtils.damp(a,b,k,dt);
 const random=(seed)=>{let t=seed>>>0;return()=>{t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}};
 const rand=random(72191);
+function isBloomMaterial(material){
+  if(!material||material.userData?.bloom===false)return false;
+  if(material.userData?.bloom===true)return true;
+  if(material.isShaderMaterial)return true;
+  return !!(material.emissive&&material.emissive.getHex()!==0&&material.emissiveIntensity>=.45);
+}
 const mat=(color,roughness=.85,metalness=0,extra={})=>{
   const material=new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
-  if(material.emissiveIntensity>=.65&&material.emissive.getHex()!==0)emissiveMask.add(material);
+  if(isBloomMaterial(material)){material.userData.bloom=true;emissiveMask.add(material);}
   return material;
 };
 const materials={
@@ -81,7 +141,31 @@ weatherStone(materials.stone,21,.065);weatherStone(materials.stone2,47,.055);
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#a9b5ed','#17152f',1.25);scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe3b2',3.3);sun.position.set(-28,48,9);sun.target.position.set(0,0,-9);sun.castShadow=true;sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.near=.5;sun.shadow.camera.far=125;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;scene.add(sun,sun.target);
+// Subtle cool-lavender bounce keeps shadowed planes coloured instead of crushing to black.
+const hemiFill=new THREE.HemisphereLight('#6c83f2','#2d2148',.34);scene.add(hemiFill);
+const sun=new THREE.DirectionalLight('#ffe3b2',3.3);
+const sunBaseTargetZ=-9,sunFocus=new THREE.Vector3(0,0,sunBaseTargetZ),sunOffset=new THREE.Vector3(-28,48,18);
+sun.target.position.copy(sunFocus);sun.position.copy(sunFocus).add(sunOffset);
+sun.castShadow=true;
+sun.shadow.mapSize.set(isMobileQuality?1024:2048,isMobileQuality?1024:2048);
+sun.shadow.camera.left=-32;sun.shadow.camera.right=32;sun.shadow.camera.top=32;sun.shadow.camera.bottom=-32;
+sun.shadow.camera.near=.5;sun.shadow.camera.far=130;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;
+scene.add(sun,sun.target);
+function setSunDirection(x,y,z){sunOffset.set(x,y,z-sunBaseTargetZ);sun.position.copy(sunFocus).add(sunOffset);}
+function shadowExtentForQuality(){
+ if(gameSettings.quality==='low')return 22;
+ if(isMobileQuality)return gameSettings.quality==='balanced'?24:28;
+ return gameSettings.quality==='balanced'?28:32;
+}
+function updateShadowFocus(){
+ const focus=menuMode?{x:1.5,z:27}:activeCharacter().root.position;
+ const half=Math.max(1,sun.shadow.camera.right),size=Math.max(1,sun.shadow.mapSize.x);
+ const snap=Math.max((half*2/size)*4,.5);
+ const fx=Math.round(focus.x/snap)*snap,fz=Math.round(focus.z/snap)*snap;
+ if(Math.abs(fx-sunFocus.x)>.0001||Math.abs(fz-sunFocus.z)>.0001){
+  sunFocus.set(fx,0,fz);sun.target.position.copy(sunFocus);sun.position.copy(sunFocus).add(sunOffset);sun.target.updateMatrixWorld();
+ }
+}
 const fill=new THREE.DirectionalLight('#a3d8c0',.72);fill.position.set(16,22,34);scene.add(fill);
 const ambientGlow=new THREE.PointLight('#72d9af',2.2,18,2);scene.add(ambientGlow);
 const groundMat=mat('#334338');
@@ -375,7 +459,7 @@ function makeCharacter(name,coat,hair,accent){
   }
   if(emissive){material.emissive.set(emissive);material.emissiveIntensity=emissiveIntensity}
   if(rim>0)applyRimLight(material,rimColorOverride||rimColor,rim*.6);
-  if(material.emissiveIntensity>=.65&&material.emissive.getHex()!==0)emissiveMask.add(material);
+  if(isBloomMaterial(material)){material.userData.bloom=true;emissiveMask.add(material);}
   return material;
  };
  const cloth2=(color,opts={})=>rigMat(color,{kind:'cloth',side:THREE.DoubleSide,...opts});
@@ -872,9 +956,11 @@ const portalShader=new THREE.ShaderMaterial({transparent:true,depthWrite:false,u
   gl_FragColor=vec4(col,edge*0.97);
  }`});
 const portalFace=makeMesh(new THREE.CircleGeometry(1.9,64),portalShader,portalRig);portalFace.scale.set(.66,.66,1);portalFace.position.set(0,portalLift,.08);
-const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),new THREE.MeshBasicMaterial({color:'#4a7cff'}),portalRig);portalRing.scale.set(.67,.67,.67);portalRing.position.y=portalLift;
-const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),new THREE.MeshBasicMaterial({color:'#77c8ff'}),portalRig);portalOuter.scale.set(.655,.655,.655);portalOuter.position.y=portalLift;
-const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);portalStoneMat.emissive=new THREE.Color('#13202e');portalStoneMat.emissiveIntensity=.55;
+const portalRingMat=new THREE.MeshBasicMaterial({color:'#4a7cff'});portalRingMat.userData.bloom=true;
+const portalRing=makeMesh(new THREE.TorusGeometry(2.02,.13,12,72),portalRingMat,portalRig);portalRing.scale.set(.67,.67,.67);portalRing.position.y=portalLift;
+const portalOuterMat=new THREE.MeshBasicMaterial({color:'#77c8ff'});portalOuterMat.userData.bloom=true;
+const portalOuter=makeMesh(new THREE.TorusGeometry(2.24,.055,8,72),portalOuterMat,portalRig);portalOuter.scale.set(.655,.655,.655);portalOuter.position.y=portalLift;
+const portalStoneMat=mat('#555a51',.9);weatherStone(portalStoneMat,73,.07);portalStoneMat.emissive=new THREE.Color('#13202e');portalStoneMat.emissiveIntensity=.55;portalStoneMat.userData.bloom=false;
 const portalLight=new THREE.PointLight('#7186ff',16,28,1.55);portalLight.position.set(0,portalLift,3);portalRig.add(portalLight);
 const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight.position.set(0,portalLift,1);portalRig.add(portalInnerLight);
 
@@ -882,7 +968,8 @@ const portalInnerLight=new THREE.PointLight('#ad66ff',7,12,1.8);portalInnerLight
 scene.fog=new THREE.FogExp2('#081221',.0092);
 scene.background=new THREE.Color('#03070f');
 hemi.color.set('#a9b5ed');hemi.groundColor.set('#17152f');hemi.intensity=1.12;
-sun.color.set('#b9d9dd');sun.intensity=2.15;sun.position.set(-32,52,3);
+hemiFill.color.set('#6c83f2');hemiFill.groundColor.set('#2d2148');hemiFill.intensity=.34;
+sun.color.set('#b9d9dd');sun.intensity=2.15;setSunDirection(-32,52,3);
 fill.color.set('#67aeca');fill.intensity=.92;
 ambientGlow.visible=true;ambientGlow.position.set(2,2,-38);
 
@@ -1133,16 +1220,16 @@ function registerBloomTarget(root){
   root?.traverse?.(object=>{
     if(!object.isMesh||!object.material)return;
     const materials=Array.isArray(object.material)?object.material:[object.material];
-    const emissiveMaterials=materials.filter(material=>material.isShaderMaterial || (material.emissive && material.emissiveIntensity>=.65 && material.emissive.getHex()!==0));
-    if(emissiveMaterials.length){
+    const bloomMaterials=materials.filter(isBloomMaterial);
+    if(bloomMaterials.length){
       bloomTargets.push(object);
-      emissiveMaterials.forEach(material=>emissiveMask.add(material));
+      bloomMaterials.forEach(material=>{if(material.emissive)material.userData.bloom=true;emissiveMask.add(material)});
     }
   });
 }
-registerBloomTarget(portalRig);
-registerBloomTarget(forest);
-registerBloomTarget(skyWorld);
+// One scene-wide pass covers the portal, bioluminescent flora, character
+// crystals/staff, combat effects and the floating crystal ruins.
+registerBloomTarget(scene);
 
 // -----------------------------------------------------------------------------
 // Main-menu presentation: the live forest is staged around the riverbank and
@@ -1422,8 +1509,27 @@ function syncSettingsUI(){
  });
  const switchName=document.querySelector('#switch-character-name');if(switchName&&state.started)switchName.textContent=activeCharacter().name;
 }
+function shadowMapSizeForQuality(){
+ const quality=gameSettings.quality;
+ if(quality==='low')return 512;
+ if(isMobileQuality)return quality==='balanced'?512:1024;
+ return quality==='balanced'?1024:2048;
+}
+function applyShadowQuality(){
+ const size=shadowMapSizeForQuality();
+ if(sun.shadow.mapSize.x!==size||sun.shadow.mapSize.y!==size){
+  sun.shadow.mapSize.set(size,size);
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+  sun.shadow.needsUpdate=true;
+ }
+ const half=shadowExtentForQuality(),cam=sun.shadow.camera;
+ if(cam.right!==half){cam.left=-half;cam.right=half;cam.top=half;cam.bottom=-half;cam.updateProjectionMatrix()}
+}
 function applyGraphicsQuality(){
- bloomPass.strength=gameSettings.quality==='low'?.42:gameSettings.quality==='balanced'?.5:.56;
+ const presets={low:{strength:.3,radius:.44,threshold:.4},balanced:{strength:.4,radius:.5,threshold:.36},high:{strength:.46,radius:.56,threshold:.32}};
+ const preset=presets[gameSettings.quality]||presets.high;
+ bloomPass.strength=preset.strength;bloomPass.radius=preset.radius;bloomPass.threshold=preset.threshold;
+ applyShadowQuality();
  resizeViewport();
 }
 function setSettingsOpen(open){
@@ -1485,7 +1591,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.star
 function applyMenuVisuals(){
  scene.fog=new THREE.FogExp2('#081423',.0069);scene.background=new THREE.Color('#02060e');
  hemi.color.set('#8fa7df');hemi.groundColor.set('#12201c');hemi.intensity=1.02;
- sun.color.set('#c9d8ef');sun.intensity=1.85;sun.position.set(22,40,22);
+ hemiFill.color.set('#5b7ef0');hemiFill.groundColor.set('#26324d');hemiFill.intensity=.38;
+ sun.color.set('#c9d8ef');sun.intensity=1.85;setSunDirection(22,40,22);
  fill.color.set('#49d6a2');fill.intensity=1.18;groundMat.color.set('#8ba28e');
  ambientGlow.color.set('#35e59c');ambientGlow.intensity=3.6;ambientGlow.position.set(10.6,5.2,-7);ambientGlow.visible=true;
  renderer.toneMappingExposure=1.18;
@@ -1495,14 +1602,16 @@ function applyGameplayVisuals(barrierSolved=false){
  if(barrierSolved){
   scene.fog=new THREE.FogExp2('#050d1c',.0102);scene.background=new THREE.Color('#02060e');
   hemi.color.set('#7a92d4');hemi.groundColor.set('#0f1320');hemi.intensity=.92;
-  sun.color.set('#ffe1be');sun.intensity=2.2;sun.position.set(-24,46,-16);
+  hemiFill.color.set('#796bdd');hemiFill.groundColor.set('#342451');hemiFill.intensity=.42;
+  sun.color.set('#ffe1be');sun.intensity=2.2;setSunDirection(-24,46,-16);
   fill.color.set('#5690d8');fill.intensity=1.04;groundMat.color.set('#b7c8b5');
   ambientGlow.color.set('#48dfe0');ambientGlow.intensity=3.4;ambientGlow.position.set(2,3,-40);ambientGlow.visible=true;
   barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=false;
  }else{
   scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');
   hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;
-  sun.color.set('#ffe5c6');sun.intensity=2.15;sun.position.set(-28,46,8);
+  hemiFill.color.set('#6b83e8');hemiFill.groundColor.set('#2c2048');hemiFill.intensity=.38;
+  sun.color.set('#ffe5c6');sun.intensity=2.15;setSunDirection(-28,46,8);
   fill.color.set('#5b93d8');fill.intensity=1.0;groundMat.color.set('#b9c9b4');
   ambientGlow.color.set('#4adbd0');ambientGlow.intensity=3.2;ambientGlow.position.set(2,3,-32);ambientGlow.visible=true;
   barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=true;
@@ -1511,8 +1620,11 @@ function applyGameplayVisuals(barrierSolved=false){
 function applySkyVisuals(){
  applyGameplayVisuals(true);
  forest.visible=false;skyWorld.visible=true;
- scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');
- hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;
+ scene.fog=new THREE.FogExp2('#8fb6c8',.0068);scene.background=new THREE.Color('#5d8dac');
+ renderer.toneMappingExposure=1.0;
+ hemi.color.set('#cfe2f5');hemi.groundColor.set('#455f70');hemi.intensity=1.45;
+ hemiFill.color.set('#93c2e8');hemiFill.groundColor.set('#526c88');hemiFill.intensity=.26;
+ sun.color.set('#fff0d6');sun.intensity=2.5;fill.color.set('#a6d9d2');fill.intensity=.85;setSunDirection(-24,42,-14);ambientGlow.visible=false;
 }
 function snapGameplayCamera(){
  if(state.cinematic)return;
@@ -1713,7 +1825,8 @@ const barrierLight=new THREE.PointLight('#65d8bb',0,12,2);barrierLight.position.
 // across both sides of the barrier; the Magical Forest is revealed only after interaction.
 scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');
 hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;
-sun.color.set('#ffe5c6');sun.intensity=2.15;sun.position.set(-28,46,8);
+hemiFill.color.set('#6b83e8');hemiFill.groundColor.set('#2c2048');hemiFill.intensity=.38;
+sun.color.set('#ffe5c6');sun.intensity=2.15;setSunDirection(-28,46,8);
 fill.color.set('#5b93d8');fill.intensity=1.0;
 groundMat.color.set('#b9c9b4');
 
@@ -2401,7 +2514,7 @@ function startCinematic(){
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;portalRig.scale.setScalar(portalBaseScale);portalLight.intensity=16;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
- state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8caeaa',.0105);scene.background=new THREE.Color('#8eaaa5');hemi.intensity=1.8;sun.intensity=3.1;fill.intensity=1.15;ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8fb6c8',.0068);scene.background=new THREE.Color('#5d8dac');renderer.toneMappingExposure=1.0;hemi.color.set('#cfe2f5');hemi.groundColor.set('#455f70');hemi.intensity=1.45;hemiFill.color.set('#93c2e8');hemiFill.groundColor.set('#526c88');hemiFill.intensity=.26;sun.color.set('#fff0d6');sun.intensity=2.5;fill.color.set('#a6d9d2');fill.intensity=.85;setSunDirection(-24,42,-14);ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.game?.classList.remove('chapter-complete');ui.game?.classList.add('arrival-open');ui.prompt.classList.remove('visible');
  grantXp(350);
@@ -2557,7 +2670,8 @@ function finishBarrierCutscene(){
   // and violet atmosphere.  No terrain, collision, trigger, camera, or character values change.
   scene.fog=new THREE.FogExp2('#050d1c',.0102);scene.background=new THREE.Color('#02060e');
   hemi.color.set('#7a92d4');hemi.groundColor.set('#0f1320');hemi.intensity=.92;
-  sun.color.set('#ffe1be');sun.intensity=2.2;sun.position.set(-24,46,-16);
+  hemiFill.color.set('#796bdd');hemiFill.groundColor.set('#342451');hemiFill.intensity=.42;
+  sun.color.set('#ffe1be');sun.intensity=2.2;setSunDirection(-24,46,-16);
   fill.color.set('#5690d8');fill.intensity=1.04;groundMat.color.set('#b7c8b5');
   ambientGlow.color.set('#48dfe0');ambientGlow.intensity=3.4;ambientGlow.position.set(2,3,-40);
   barrierLight.intensity=0;barrierRipple.material.opacity=0;barrierRipple.visible=false;
@@ -2596,11 +2710,12 @@ function updateBarrierPrompt(){
 }
 function updatePortalPrompt(){if(state.realm!=='forest'||state.cinematic||state.nearBarrier)return;const pos=activeCharacter().root.position,dx=pos.x-portalRig.position.x,dz=pos.z-portalRig.position.z;state.nearPortal=Math.hypot(dx,dz)<5.2;ui.prompt.classList.toggle('visible',state.nearPortal);if(state.nearPortal)ui.progress.style.width=`${clamp(1-Math.hypot(dx,dz)/22,.04,1)*100}%`}
 function updateTags(){party.forEach(c=>{const p=c.root.position.clone();p.y+=2.45;p.project(camera);const visible=p.z>-1&&p.z<1;c.tag.style.transform=`translate(-50%, -50%) translate(${(p.x*.5+.5)*innerWidth}px, ${(-p.y*.5+.5)*innerHeight}px)`;c.tag.style.opacity=visible&&state.realm==='forest'&&!state.cinematic?'.82':'0'})}
-forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;sun.color.set('#ffe5c6');sun.intensity=2.15;sun.position.set(-28,46,8);fill.color.set('#5b93d8');fill.intensity=1.0;groundMat.color.set('#b9c9b4');ambientGlow.color.set('#4adbd0');ambientGlow.intensity=3.2;ambientGlow.visible=true;ambientGlow.position.set(2,3,-32);ui.prompt.classList.remove('visible');
+forest.visible=true;skyWorld.visible=false;scene.fog=new THREE.FogExp2('#081221',.0092);scene.background=new THREE.Color('#03070f');hemi.color.set('#7e95d2');hemi.groundColor.set('#111522');hemi.intensity=.92;hemiFill.color.set('#6b83e8');hemiFill.groundColor.set('#2c2048');hemiFill.intensity=.38;sun.color.set('#ffe5c6');sun.intensity=2.15;setSunDirection(-28,46,8);fill.color.set('#5b93d8');fill.intensity=1.0;groundMat.color.set('#b9c9b4');ambientGlow.color.set('#4adbd0');ambientGlow.intensity=3.2;ambientGlow.visible=true;ambientGlow.position.set(2,3,-32);ui.prompt.classList.remove('visible');
 function resizeViewport(){
  const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
  const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,pixelRatioCap()));
+ const dpr=Math.min(window.devicePixelRatio||1,pixelRatioCap(),MAX_PIXEL_RATIO);
+ renderer.setPixelRatio(dpr);
  renderer.setSize(width,height,false);
  camera.aspect=width/height;
  const landscape=width>=height;
@@ -2608,6 +2723,11 @@ function resizeViewport(){
  camera.updateProjectionMatrix();
  document.documentElement.style.setProperty('--viewport-width',`${width}px`);
  document.documentElement.style.setProperty('--viewport-height',`${height}px`);
+ // Bloom runs at a fraction of the main resolution; its soft mips hide the
+ // scale difference while saving a large amount of fill-rate on mobile.
+ const bloomScale=gameSettings.quality==='low'?.5:gameSettings.quality==='balanced'?.62:.75;
+ bloomComposer.setPixelRatio(dpr*bloomScale);
+ finalComposer.setPixelRatio(dpr);
  bloomComposer.setSize(width,height);
  finalComposer.setSize(width,height);
 }
@@ -2615,6 +2735,29 @@ resizeViewport();
 window.addEventListener('resize',resizeViewport);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeViewport));
 if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeViewport);
+
+// Layered atmosphere: the scene's FogExp2 handles per-material depth haze,
+// while this pass layers cool near mist, a drifting mid veil and deep far haze.
+const atmosphereThemes={
+ menu:{near:new THREE.Color('#1b4552'),far:new THREE.Color('#09162a'),mist:.11,haze:.26},
+ forest:{near:new THREE.Color('#18344e'),far:new THREE.Color('#0b1a34'),mist:.12,haze:.28},
+ magical:{near:new THREE.Color('#172552'),far:new THREE.Color('#0a102b'),mist:.12,haze:.30},
+ sky:{near:new THREE.Color('#78a6c2'),far:new THREE.Color('#a9cfdd'),mist:.045,haze:.18}
+};
+const atmosphereCurrent={near:atmosphereThemes.menu.near.clone(),far:atmosphereThemes.menu.far.clone()};
+let atmosphereReady=false;
+function updateAtmosphere(elapsed,dt){
+ const sky=!menuMode&&state.realm==='sky';
+ const theme=menuMode?atmosphereThemes.menu:sky?atmosphereThemes.sky:state.barrierSolved?atmosphereThemes.magical:atmosphereThemes.forest;
+ if(!atmosphereReady){atmosphereCurrent.near.copy(theme.near);atmosphereCurrent.far.copy(theme.far);atmosphereReady=true}
+ else{const k=1-Math.exp(-Math.max(0,dt)*3.2);atmosphereCurrent.near.lerp(theme.near,k);atmosphereCurrent.far.lerp(theme.far,k)}
+ const density=scene.fog&&Number.isFinite(scene.fog.density)?scene.fog.density:.009;
+ const u=atmospherePass.uniforms;
+ u.uNear.value=camera.near;u.uFar.value=camera.far;u.uTime.value=elapsed;
+ u.uNearColor.value.copy(atmosphereCurrent.near);u.uFarColor.value.copy(atmosphereCurrent.far);
+ u.uNearDensity.value=density*1.18;u.uFarDensity.value=density*.62;
+ u.uMistAmount.value=theme.mist;u.uHazeAmount.value=theme.haze;
+}
 function updateActionHud(dt=0){
  const now=performance.now(),active=activeCharacter(),klass=classData[active.classId];
  const level=levelOf(active);
@@ -2701,6 +2844,8 @@ function animate(){
  }
  // Keep the menu roster animating and lit while gameplay updates stay paused.
 
+ updateShadowFocus();
+ updateAtmosphere(elapsed,rawDt);
  const originalMaterials=new Map();
  scene.traverse(object=>{
   if(!object.isMesh||!object.material)return;
@@ -2710,7 +2855,11 @@ function animate(){
    object.material=darkMaterial;
   }
  });
+ // Keep bright skies/fog out of the bloom source so only emissive elements glow.
+ const previousBackground=scene.background,previousFog=scene.fog;
+ scene.background=bloomBackground;scene.fog=bloomFog;
  bloomComposer.render();
+ scene.background=previousBackground;scene.fog=previousFog;
  originalMaterials.forEach((material,object)=>{object.material=material});
 
  finalComposer.render();
