@@ -117,8 +117,62 @@ const cy=heightAt(58,-125);const castleBase=box('Citadel keep',[58,cy+9,-125],[3
 const hall=box('Great Throne Hall',[58,cy+2,-132],[24,5,20],mat(0x77766d));hall.material.transparent=true;hall.material.opacity=.18;for(let i=0;i<7;i++){const throne=new THREE.Mesh(new THREE.BoxGeometry(3,.4,1),mat(0x9a7347,.38,{metalness:.38}));throne.position.set(58+i*0.0,cy+1.1,-141);scene.add(throne)}const armory=box('Armory',[48,cy+2,-119],[10,5,8],mat(0x686b67));const library=box('Royal Library',[68,cy+2,-119],[10,5,8],mat(0x696157));for(let i=0;i<9;i++){const shelf=new THREE.Mesh(new THREE.BoxGeometry(.25,3.8,1.2),mat(0x59422f));shelf.position.set(64+i*.42,cy+2,-116);scene.add(shelf)}for(const sx of [-2,2]){const stair=new THREE.Mesh(new THREE.CylinderGeometry(2.8,3.6,12,12),stoneMat);stair.position.set(58+sx*11,cy+6,-132);stair.rotation.y=Math.PI/2;scene.add(stair)}
 // Rain streak particles
 const rainGeo=new THREE.BufferGeometry(),rainPos=[],rainVel=[];for(let i=0;i<1100;i++){rainPos.push(rand(-105,105),rand(8,72),rand(-105,105));rainVel.push(rand(18,28))}rainGeo.setAttribute('position',new THREE.Float32BufferAttribute(rainPos,3));const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xc5d8df,size:.09,transparent:true,opacity:.4,depthWrite:false}));rain.frustumCulled=false;scene.add(rain);let rainFollowX=0,rainFollowY=0,rainFollowZ=0;function updateRain(dt){const p=rainGeo.attributes.position,array=p.array,dx=player.x-rainFollowX,dy=player.y-rainFollowY,dz=player.z-rainFollowZ;rainFollowX=player.x;rainFollowY=player.y;rainFollowZ=player.z;for(let i=0;i<rainVel.length;i++){const k=i*3;array[k]+=dx;array[k+1]+=dy-rainVel[i]*dt;array[k+2]+=dz;if(array[k+1]<player.y+2){array[k]=player.x+rand(-105,105);array[k+1]=player.y+rand(18,72);array[k+2]=player.z+rand(-105,105)}}p.needsUpdate=true}
-// District chunks streamed by 100m proximity, 3-mile radius world cap
-const kingdomChunks=new Map(),districtWallMats=[mat(0x7b705d),mat(0x91816a),mat(0x675f52)],districtRoofMat=mat(0x4b4138);function streamKingdom(){const cx=Math.floor(player.x/120),cz=Math.floor(player.z/120);for(let gx=cx-1;gx<=cx+1;gx++){for(let gz=cz-1;gz<=cz+1;gz++){const key=gx+','+gz;if(kingdomChunks.has(key)||Math.hypot(gx*120,gz*120)>4920)continue;const group=new THREE.Group(),seed=(Math.imul(gx,73856093)^Math.imul(gz,19349663))>>>0;for(let i=0;i<10;i++){const hash=(seed+Math.imul(i+1,2654435761))>>>0,rand01=(n)=>((hash>>>n)&1023)/1023,x=gx*120+rand01(0)*110-55,z=gz*120+rand01(10)*110-55;if(Math.hypot(x,z)>4827)continue;const y=heightAt(x,z),w=5+rand01(20)*4,d=5+rand01(2)*5,h=4+rand01(12)*3;const wall=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),districtWallMats[i%3]);wall.name='district-house';wall.position.set(x,y+h/2,z);wall.castShadow=wall.receiveShadow=true;group.add(wall);const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,h*.65,4),districtRoofMat);roof.position.set(x,y+h+.45,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;roof.userData.lodRoof=true;group.add(roof)}group.userData.chunkKey=key;kingdomChunks.set(key,group);scene.add(group)}}for(const [key,group] of kingdomChunks){const [gx,gz]=key.split(',').map(Number),dx=player.x-gx*120,dz=player.z-gz*120,d2=dx*dx+dz*dz;group.visible=d2<145*145;group.traverse(o=>{if(o.userData.lodRoof)o.visible=d2<105*105});if(d2>360*360){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose()});kingdomChunks.delete(key)}}}
+// Mythvale district chunks: detailed deterministic facades, doors, and named taverns.
+// Interiors are created once per building and hidden until the player is within 35 m.
+const kingdomChunks=new Map(),buildings=[];
+const districtWallMats=[mat(0x7b705d),mat(0x91816a),mat(0x675f52)],districtRoofMat=mat(0x4b4138);
+const timberMat=mat(0x4d3524,.52),doorMat=mat(0x70472d,.48),amberMat=emissiveMat(0xffb45b,1.15),stoneTrimMat=mat(0x9b927d,.7);
+const tavernNames=['The Rusty Lion Tavern','The Golden Griffin','The Amber Tankard','The Wayfarer’s Rest','The Rowan Hearth','The Crown & Kettle','The Silver Stag','The Oak & Lantern'];
+function addBox(g,size,pos,material,shadow=true){const m=new THREE.Mesh(new THREE.BoxGeometry(...size),material);m.position.set(...pos);m.castShadow=shadow;m.receiveShadow=shadow;g.add(m);return m}
+function addCylinder(g,radius,height,pos,material,segments=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,segments),material);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;g.add(m);return m}
+function buildInterior(building){const g=new THREE.Group(),x=building.x,z=building.z,y=building.y,w=building.w,d=building.d;
+  g.position.set(x,y,z);g.visible=false;
+  addBox(g,[w-.8,.12,d-.8],[0,.06,0],mat(building.type==='pub'?0x68472f:0x826d54));
+  // warm room shell and visible low walls
+  addBox(g,[w,.18,d],[0,4.0,0],mat(0x77705f));
+  addBox(g,[w,.12,.12],[0,2.1,-d/2],mat(0x5a4938));
+  addBox(g,[w,.12,.12],[0,2.1,d/2],mat(0x5a4938));
+  addBox(g,[.12,4,.12],[-w/2,2,-d/2],mat(0x5a4938));addBox(g,[.12,4,.12],[w/2,2,-d/2],mat(0x5a4938));
+  if(building.type==='pub'){
+    addBox(g,[.45,1.25,w*.38],[w/2-1.2,.68,0],doorMat);addBox(g,[3.4,.18,.55],[w/2-2.9,1.05,-1.6],mat(0x7a4d2d));
+    for(let i=0;i<5;i++){addCylinder(g,.48,.75,[w/2-3.2+i*.7,.38,-2.35],mat(i%2?0x6c4428:0x835335),12)}
+    for(const p of [[-w*.25,-d*.25],[w*.12,-d*.22],[-w*.25,d*.18],[w*.12,d*.18]]){addBox(g,[1.4,.12,.9],[p[0],.62,p[1]],mat(0x765139));addBox(g,[1.4,.12,.22],[p[0],.18,p[1]-.55],timberMat)}
+    for(let i=0;i<3;i++)addCylinder(g,.18,.58,[w*.25,.29,d*.28-i*.8],mat(0x5d3a27),8);
+    addBox(g,[.55,1.7,.16],[.2,1.0,d/2-.55],mat(0x60442e));addBox(g,[.9,.12,.24],[.2,1.25,d/2-.38],timberMat);
+  }else{
+    addBox(g,[1.65,.12,2.05],[-w*.22,.38,-d*.22],mat(0x73543b));addBox(g,[1.65,.32,.18],[-w*.22,.62,-d*.22-.94],timberMat);
+    addBox(g,[1.35,.18,.55],[w*.18,.65,d*.18],mat(0x765139));
+    for(let i=0;i<4;i++)addBox(g,[.48,1.55,.18],[w*.38,1.05,-d*.38+i*.42],mat(i%2?0x7b5937:0x665b45));
+    addBox(g,[.9,.55,.9],[w*.20,.28,-d*.38],doorMat);
+  }
+  // hearth/fireplace and one amber point light; pub gets an extra lantern
+  addBox(g,[1.2,1.15,.55],[-w*.38,.58,-d/2+.48],stoneTrimMat);const flame=new THREE.Mesh(new THREE.ConeGeometry(.24,.7,7),emissiveMat(0xff9d43,2.2));flame.position.set(-w*.38,1.12,-d/2+.47);g.add(flame);
+  const light=new THREE.PointLight(0xffa65a,2.2,12);light.position.set(-w*.38,1.55,-d/2+.35);g.add(light);
+  scene.add(g);building.interior=g;
+}
+function makeBuilding(g,seed,i,gx,gz){const hash=(seed+Math.imul(i+1,2654435761))>>>0,r=n=>(n=0);let a=hash;const rand01=n=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return((a>>>n)&1023)/1023};
+  const x=gx*120+rand01(0)*110-55,z=gz*120+rand01(10)*110-55;if(Math.hypot(x,z)>4827)return null;const y=heightAt(x,z),w=5+rand01(20)*4,d=5+rand01(2)*5,h=4+rand01(12)*3;
+  let type=hash%11===0?'pub':hash%7===0?'shop':hash%5===0?'smith':'house';
+  if(hash%23===0&&gx===0&&gz===0)type='pub';
+  const pubIndex=Math.abs(hash>>>8)%tavernNames.length,name=type==='pub'?tavernNames[pubIndex]:type==='smith'?['The Hearth & Hammer','Bryn’s Anvil','The Ember Forge'][hash%3]:type==='shop'?['The Willow Stall','The Lantern Market','Mossgrove Goods'][hash%3]:['Rosewick House','Thorn Hall','Miller Cottage','Old Oak House'][hash%4];
+  const building={key:`${gx},${gz},${i}`,x,z,y,w,d,h,type,name,group:g,interior:null,interiorBuilt:false,angle:0};
+  const shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),districtWallMats[i%3]);shell.name=`${name} building`;shell.position.set(x,y+h/2,z);shell.castShadow=shell.receiveShadow=true;g.add(shell);
+  // half-timber beams and pitched roof
+  for(const sx of [-w*.42,w*.42])addBox(g,[.18,h*.72,.12],[x+sx,y+h*.48,z+d/2+.08],timberMat);
+  for(const sz of [-d*.38,d*.38])addBox(g,[w*.92,.18,.12],[x,y+h*.65,z+sz+d/2+.08],timberMat);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,h*.65,4),districtRoofMat);roof.position.set(x,y+h+.45,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;roof.userData.lodRoof=true;g.add(roof);
+  // outward-facing door and amber windows
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.55,2.45,.16),doorMat);door.position.set(x,y+1.23,z+d/2+.09);door.castShadow=true;g.add(door);
+  for(const sx of [-w*.28,w*.28]){const pane=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.25,.12),amberMat);pane.position.set(x+sx,y+h*.58,z+d/2+.11);g.add(pane)}
+  if(type==='pub'||type==='shop'||type==='smith'){const sign=new THREE.Group(),board=new THREE.Mesh(new THREE.BoxGeometry(2.5,.48,.12),timberMat);board.position.set(0,1.5,0);sign.add(board);sign.position.set(x,y+3.1,z+d/2+.28);sign.rotation.z=hash%2?-.08:.08;g.add(sign);}
+  // flower boxes, fence posts, and barrels
+  for(const sx of [-w*.28,w*.28]){addBox(g,[1.15,.18,.28],[x+sx,y+h*.36,z+d/2+.28],mat(0x49633a));for(let k=0;k<3;k++){const flower=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),mat(k%2?0xd8aa78:0xc5a0cc));flower.position.set(x+sx+(k-1)*.28,y+h*.36+.18,z+d/2+.32);g.add(flower)}}
+  for(let k=-1;k<=1;k+=2)addCylinder(g,.48,.8,[x+k*1.15,y+.4,z+d/2+.75],mat(0x75502f),10);
+  for(let k=0;k<2;k++){const fencePost=new THREE.Mesh(new THREE.BoxGeometry(.12,1.05,.12),timberMat);fencePost.position.set(x-w*.55+k*1.0,y+.52,z+d/2+1.25);g.add(fencePost)}
+  const label=makeLabel(name,x,y+h+1.25,z);label.visible=false;building.label=label;
+  const doorTarget={name, type:'building', kind:type, x,z:z+d/2+.7, used:false,building};buildings.push(building);interactables.push(doorTarget);building.target=doorTarget;
+  return building}
+function streamKingdom(){const cx=Math.floor(player.x/120),cz=Math.floor(player.z/120);for(let gx=cx-1;gx<=cx+1;gx++){for(let gz=cz-1;gz<=cz+1;gz++){const key=gx+','+gz;if(kingdomChunks.has(key)||Math.hypot(gx*120,gz*120)>4920)continue;const group=new THREE.Group(),seed=(Math.imul(gx,73856093)^Math.imul(gz,19349663))>>>0;for(let i=0;i<10;i++)makeBuilding(group,seed,i,gx,gz);kingdomChunks.set(key,group);scene.add(group)}}for(const [key,group] of kingdomChunks){const [gx,gz]=key.split(',').map(Number),dx=player.x-gx*120,dz=player.z-gz*120,d2=dx*dx+dz*dz;group.visible=d2<145*145;group.traverse(o=>{if(o.userData.lodRoof)o.visible=d2<105*105});for(const b of buildings.filter(b=>b.group===group)){const close=Math.hypot(player.x-b.x,player.z-b.z)<35;if(close&&!b.interiorBuilt){buildInterior(b);b.interiorBuilt=true}if(b.interior)b.interior.visible=close;if(b.label)b.label.visible=close&&d2<105*105;if(b.target)b.target.used=false}if(d2>360*360){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose?.()});for(let i=interactables.length-1;i>=0;i--)if(interactables[i].building?.group===group)interactables.splice(i,1);for(let i=buildings.length-1;i>=0;i--)if(buildings[i].group===group){if(buildings[i].interior){scene.remove(buildings[i].interior);buildings[i].interior.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose?.()})}if(buildings[i].label)scene.remove(buildings[i].label);buildings.splice(i,1)}kingdomChunks.delete(key)}}}
 // Notice board and blacksmith anvil / merchant stall
 const board=box('board',[0,heightAt(0,-11)+1.2,-11],[1.7,2.1,.2],mat(0x725336));box('boardpost',[-.7,heightAt(0,-11)+.85,-11],[.12,1.7,.12],mat(0x4d3929));box('boardpost',[.7,heightAt(0,-11)+.85,-11],[.12,1.7,.12],mat(0x4d3929));
 const anvil= new THREE.Mesh(new THREE.CylinderGeometry(.7,.5,.75,6),mat(0x41494b));anvil.position.set(-5,heightAt(-5,-1)+.38,-1);scene.add(anvil);const stall=box('stall',[12,heightAt(12,-4)+1.5,-4],[4,2.5,2],mat(0x76513a));const awning=new THREE.Mesh(new THREE.ConeGeometry(3.2,1.7,4),mat(0x9b694c));awning.position.set(12,heightAt(12,-4)+3.6,-4);awning.rotation.y=Math.PI/4;scene.add(awning);
