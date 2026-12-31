@@ -7,16 +7,17 @@ import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/
 import { buildMagicalForest } from './magical-forest.js';
 
 const canvas = document.querySelector('#world');
-const MAX_PIXEL_RATIO=1.5;
+const MAX_PIXEL_RATIO=2;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 const isMobileQuality=matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MAX_PIXEL_RATIO));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.24;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const maxAnisotropy=Math.max(1,renderer.capabilities.getMaxAnisotropy()||1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, .1, 260);
 
@@ -110,6 +111,80 @@ function isBloomMaterial(material){
   if(material.isShaderMaterial)return true;
   return !!(material.emissive&&material.emissive.getHex()!==0&&material.emissiveIntensity>=.45);
 }
+// -----------------------------------------------------------------------------
+// Micro-detail PBR layer. All surfaces stay standard MeshStandardMaterial; a
+// tileable micro map (repeated 10x-24x) is sampled through the standard shader
+// chunks to add close-up pores, weave, grain, scratches and fibres without raw
+// replacement shaders or external assets.
+// -----------------------------------------------------------------------------
+function addShaderPatch(material,key,patch){
+  if(!material||material.isShaderMaterial)return material;
+  const patches=material.userData.shaderPatches||(material.userData.shaderPatches=[]);
+  if(patches.some(entry=>entry.key===key))return material;
+  patches.push({key,patch});
+  material.onBeforeCompile=(shader,renderer)=>{for(const entry of patches)entry.patch(shader,renderer)};
+  material.customProgramCacheKey=()=>patches.map(entry=>entry.key).join('|');
+  material.needsUpdate=true;return material;
+}
+function createMicroDetailTexture(kind){
+  const S=256,c=document.createElement('canvas');c.width=c.height=S;const ctx=c.getContext('2d'),img=ctx.createImageData(S,S);
+  const hash=(x,y,s=0)=>{let n=Math.imul((x|0)+17,s*131+23)^Math.imul((y|0)+31,s*173+41);n=Math.imul(n^(n>>>15),2246822519);n=Math.imul(n^(n>>>13),3266489917);return((n^(n>>>16))>>>0)/4294967295};
+  const pnoise=(x,y,px,py,s=0)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),w=(a,b)=>hash(((a%px)+px)%px,((b%py)+py)%py,s);const top=w(xi,yi)+(w(xi+1,yi)-w(xi,yi))*u;return top+(w(xi,yi+1)+(w(xi+1,yi+1)-w(xi,yi+1))*u-top)*v};
+  const clamp01=v=>v<0?0:v>1?1:v;
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const u=(x+.5)/S,v=(y+.5)/S,i=(y*S+x)*4;let lum=128,rgh=128,height=128;
+    if(kind==='weave'){
+      const over=Math.sin((u+v)*Math.PI*2*32),warp=Math.sin(u*Math.PI*2*32),weft=Math.sin(v*Math.PI*2*32);
+      const fuzz=(pnoise(u*40,v*40,40,40,3)-.5)*34+(pnoise(u*16,v*16,16,16,7)-.5)*18;
+      lum=128+over*31+(warp+weft)*9+fuzz;rgh=128+(pnoise(u*32,v*32,32,32,11)-.5)*74-over*18;height=128+over*48+fuzz*.6;
+    }else if(kind==='grain'){
+      const cells=(pnoise(u*34,v*34,34,34,5)-.5)*58+(pnoise(u*18,v*18,18,18,9)-.5)*32;
+      const pores=Math.pow(Math.max(0,1-pnoise(u*64,v*64,64,64,17)*1.55),3)*150;
+      lum=128+cells-pores+(hash(x,y,91)-.5)*10;rgh=128-pores*.45+(pnoise(u*24,v*24,24,24,23)-.5)*52;height=128+cells*.7-pores*.45;
+    }else if(kind==='pores'){
+      const micro=(pnoise(u*52,v*52,52,52,13)-.5)*30+(pnoise(u*116,v*116,116,116,29)-.5)*18;
+      const pores=Math.pow(Math.max(0,1-pnoise(u*72,v*72,72,72,37)*1.62),4)*120;
+      lum=128+micro-pores*.55;rgh=128+(pnoise(u*44,v*44,44,44,41)-.5)*44+pores*.3;height=128+micro*.8-pores*.5;
+    }else if(kind==='wood'){
+      const warp=pnoise(u*4,v*6,4,6,2)-.5;
+      const fibre=pnoise((u+warp*.08)*10,v*58,10,58,5)-.5;
+      const fine=(pnoise(u*48,v*14,48,14,7)-.5)*22;
+      const knot=Math.pow(Math.max(0,1-pnoise(u*9,v*15,9,15,11)*1.7),4)*90;
+      lum=128+fibre*96+fine-knot*.55;rgh=128+(pnoise(u*20,v*30,20,30,15)-.5)*56-knot*.2;height=128+fibre*86+fine-knot*.4;
+    }else if(kind==='bark'){
+      const warp=(pnoise(u*5,v*5,5,5,3)-.5)*1.6;
+      const ridge=1-Math.abs(Math.sin((u*11+warp)*Math.PI*2));
+      const fine=(pnoise(u*44,v*20,44,20,7)-.5)*34;
+      lum=128+(ridge-.5)*92+fine;rgh=128+(1-ridge)*56+(pnoise(u*30,v*30,30,30,9)-.5)*30;height=128+(ridge-.5)*110+fine*.7;
+    }else{
+      const speck=(pnoise(u*56,v*56,56,56,19)-.5)*44+(pnoise(u*142,v*142,142,142,31)-.5)*22;
+      const scratch=Math.pow(Math.max(0,1-Math.abs(Math.sin((u*3+v*5+pnoise(u*4,v*4,4,4,7)*.8)*Math.PI*2))),32)*64;
+      const crack=Math.pow(Math.max(0,1-Math.abs(pnoise(u*7,v*7,7,7,43)-.5)*16),2)*58;
+      lum=128+speck+scratch*.8-crack;rgh=128+(pnoise(u*30,v*30,30,30,47)-.5)*50+scratch*.35+crack*.3;height=128+speck*.8+scratch-crack;
+    }
+    img.data[i]=Math.round(clamp01(lum/255)*255);img.data[i+1]=Math.round(clamp01(rgh/255)*255);img.data[i+2]=Math.round(clamp01(height/255)*255);img.data[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.NoColorSpace;t.anisotropy=maxAnisotropy;t.needsUpdate=true;return t;
+}
+const microDetailTextures={};
+for(const kind of ['weave','grain','pores','wood','bark','mineral'])microDetailTextures[kind]=createMicroDetailTexture(kind);
+function applyMicroDetail(material,kind='mineral',repeat=12,strength=.28,roughness=.3){
+  if(!material||material.isShaderMaterial||material.userData.microDetail)return material;
+  const texture=microDetailTextures[kind]||microDetailTextures.mineral;
+  material.userData.microDetail={kind,repeat,strength,roughness};
+  material.defines={...material.defines,USE_UV:''};
+  return addShaderPatch(material,`micro-${kind}`,shader=>{
+    shader.uniforms.uMicroMap={value:texture};
+    shader.uniforms.uMicroRepeat={value:new THREE.Vector2(repeat,repeat)};
+    shader.uniforms.uMicroStrength={value:strength};
+    shader.uniforms.uMicroRoughness={value:roughness};
+    shader.vertexShader='uniform vec2 uMicroRepeat;\nvarying vec2 vMicroUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n\tvMicroUv = uv * uMicroRepeat;');
+    shader.fragmentShader='uniform sampler2D uMicroMap;\nuniform float uMicroStrength;\nuniform float uMicroRoughness;\nvarying vec2 vMicroUv;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>','#include <map_fragment>\n\tvec4 microTexel = texture2D(uMicroMap, vMicroUv);\n\tdiffuseColor.rgb *= mix(1.0, clamp(0.45 + microTexel.r * 1.1, 0.35, 1.65), uMicroStrength);')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n\troughnessFactor = clamp(roughnessFactor + (microTexel.g - 0.5) * uMicroRoughness + (0.5 - microTexel.r) * uMicroRoughness * 0.35, 0.04, 1.0);');
+  });
+}
 const mat=(color,roughness=.85,metalness=0,extra={})=>{
   const material=new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
   if(isBloomMaterial(material)){material.userData.bloom=true;emissiveMask.add(material);}
@@ -120,8 +195,10 @@ const materials={
   swordSteel:mat('#c5d0d5',.25,.85), gunmetal:mat('#343b45',.42,.75), staffWood:mat('#8a5831',.45,.05), staffCrystal:mat('#8cecff',.2,.12,{transparent:true,opacity:.76,emissive:'#41cfff',emissiveIntensity:1.8})
 };
 // Canvas-generated maps keep the scene self-contained while adding close-up surface detail.
+const stoneMapCache=new Map();
 function makeStoneMaps(seed){
-  const size=256,albedo=document.createElement('canvas'),roughness=document.createElement('canvas'),bump=document.createElement('canvas');
+  if(stoneMapCache.has(seed))return stoneMapCache.get(seed);
+  const size=512,albedo=document.createElement('canvas'),roughness=document.createElement('canvas'),bump=document.createElement('canvas');
   albedo.width=albedo.height=roughness.width=roughness.height=bump.width=bump.height=size;
   const a=albedo.getContext('2d'),r=roughness.getContext('2d'),b=bump.getContext('2d'),ai=a.createImageData(size,size),ri=r.createImageData(size,size),bi=b.createImageData(size,size);
   const hash=(x,y)=>{let n=Math.imul(x+seed,374761393)+Math.imul(y-seed,668265263);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295};
@@ -133,11 +210,16 @@ function makeStoneMaps(seed){
     const height=128+grain*.8+cloud*34+moss*42+crack*110;bi[i]=bi[i+1]=bi[i+2]=Math.max(0,Math.min(255,height));bi[i+3]=255;
   }
   a.putImageData(ai,0,0);r.putImageData(ri,0,0);b.putImageData(bi,0,0);
-  const texture=(canvas,colorSpace)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.4,2.4);t.colorSpace=colorSpace;return t};
-  return {map:texture(albedo,THREE.SRGBColorSpace),roughnessMap:texture(roughness,THREE.NoColorSpace),bumpMap:texture(bump,THREE.NoColorSpace)};
+  const texture=(canvas,colorSpace)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.4,2.4);t.colorSpace=colorSpace;t.anisotropy=maxAnisotropy;t.needsUpdate=true;return t};
+  const maps={map:texture(albedo,THREE.SRGBColorSpace),roughnessMap:texture(roughness,THREE.NoColorSpace),bumpMap:texture(bump,THREE.NoColorSpace)};
+  stoneMapCache.set(seed,maps);return maps;
 }
-function weatherStone(material,seed,bumpScale=.075){Object.assign(material,makeStoneMaps(seed));material.color.set('#ffffff');material.bumpScale=bumpScale;material.needsUpdate=true;}
+function weatherStone(material,seed,bumpScale=.075){
+  Object.assign(material,makeStoneMaps(seed));material.color.set('#ffffff');material.bumpScale=bumpScale;
+  applyMicroDetail(material,'mineral',12,.34,.38);material.needsUpdate=true;
+}
 weatherStone(materials.stone,21,.065);weatherStone(materials.stone2,47,.055);
+for(const [key,kind,repeat,strength,rough] of [['bark','bark',14,.42,.42],['barkLight','bark',12,.4,.4],['barkDeep','bark',14,.42,.44],['moss','grain',18,.36,.4]])applyMicroDetail(materials[key],kind,repeat,strength,rough);
 const forest = new THREE.Group(), skyWorld = new THREE.Group();
 scene.add(forest,skyWorld);
 const hemi=new THREE.HemisphereLight('#a9b5ed','#17152f',1.25);scene.add(hemi);
@@ -203,9 +285,10 @@ for(const crossing of [{t:.33,curve:streamCurve1},{t:.65,curve:streamCurve2}]){
   const bridge=new THREE.Group();bridge.position.set(p.x,.12,p.z);bridge.rotation.y=angle;forest.add(bridge);
   for(let i=-2;i<=2;i++){const plank=makeMesh(new THREE.BoxGeometry(.82,.10,2.15),materials.barkLight,bridge);plank.position.set(i*.78,.02,0);plank.rotation.y=(rand()-.5)*.04;setShadow(plank);}
 }
-// Procedural character surfaces: tileable cloth weave and worn leather grain (detail + normal maps).
+// Procedural character surfaces: 512px tileable cloth weave, worn leather grain
+// and skin pores with cached albedo, normal and roughness maps (max anisotropy).
 function makeRigSurfaceTextures(){
- const size=128;
+ const size=512;
  const periodicNoise=(x,y,period,seed)=>{
   const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
   const sx=xf*xf*(3-2*xf),sy=yf*yf*(3-2*yf);
@@ -217,42 +300,49 @@ function makeRigSurfaceTextures(){
  const buildSet=(heightFn,detailFn,strength,repeat)=>{
   const heights=new Float32Array(size*size);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++)heights[y*size+x]=heightFn(x/size,y/size);
-  const detailC=document.createElement('canvas'),normalC=document.createElement('canvas');
-  detailC.width=detailC.height=normalC.width=normalC.height=size;
-  const dc=detailC.getContext('2d'),nc=normalC.getContext('2d');
-  const dimg=dc.createImageData(size,size),nimg=nc.createImageData(size,size);
+  const detailC=document.createElement('canvas'),normalC=document.createElement('canvas'),roughC=document.createElement('canvas');
+  detailC.width=detailC.height=normalC.width=normalC.height=roughC.width=roughC.height=size;
+  const dc=detailC.getContext('2d'),nc=normalC.getContext('2d'),rc=roughC.getContext('2d');
+  const dimg=dc.createImageData(size,size),nimg=nc.createImageData(size,size),rimg=rc.createImageData(size,size);
   const at=(x,y)=>heights[((y+size)%size)*size+((x+size)%size)];
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-   const i=(y*size+x)*4,v=clamp(detailFn(x/size,y/size,heights[y*size+x]),0,1)*255;
+   const i=(y*size+x)*4,d=clamp(detailFn(x/size,y/size,heights[y*size+x]),0,1),v=d*255;
    dimg.data[i]=dimg.data[i+1]=dimg.data[i+2]=v;dimg.data[i+3]=255;
+   const rv=Math.round(clamp(.8+(1-d)*1.25,0,1)*255);rimg.data[i]=rimg.data[i+1]=rimg.data[i+2]=rv;rimg.data[i+3]=255;
    const dx=(at(x-1,y)-at(x+1,y))*strength,dy=(at(x,y-1)-at(x,y+1))*strength;
    const len=Math.hypot(dx,dy,1);
    nimg.data[i]=Math.round((dx/len*.5+.5)*255);nimg.data[i+1]=Math.round((dy/len*.5+.5)*255);nimg.data[i+2]=Math.round((1/len*.5+.5)*255);nimg.data[i+3]=255;
   }
-  dc.putImageData(dimg,0,0);nc.putImageData(nimg,0,0);
-  const map=new THREE.CanvasTexture(detailC),normalMap=new THREE.CanvasTexture(normalC);
-  map.colorSpace=THREE.SRGBColorSpace;
-  for(const t of [map,normalMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=isMobileQuality?1:2;t.repeat.set(repeat,repeat)}
-  return {map,normalMap};
+  dc.putImageData(dimg,0,0);nc.putImageData(nimg,0,0);rc.putImageData(rimg,0,0);
+  const map=new THREE.CanvasTexture(detailC),normalMap=new THREE.CanvasTexture(normalC),roughnessMap=new THREE.CanvasTexture(roughC);
+  map.colorSpace=THREE.SRGBColorSpace;roughnessMap.colorSpace=THREE.NoColorSpace;
+  for(const t of [map,normalMap,roughnessMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAnisotropy;t.repeat.set(repeat,repeat);t.needsUpdate=true}
+  return {map,normalMap,roughnessMap};
  };
  const clothFold=(u,v)=>Math.sin((u*3+Math.sin(v*Math.PI*2)*.35)*Math.PI*2)*.42+Math.sin((v*4+u*1.2)*Math.PI*2+1.3)*.28;
  const clothSet=buildSet(
   (u,v)=>clothFold(u,v)*.5+Math.sin(u*Math.PI*2*24)*Math.sin(v*Math.PI*2*24)*.24+(periodicNoise(u*14,v*14,14,3)-.5)*.26-Math.pow(Math.abs(Math.sin(u*Math.PI*4)),24)*.26,
-  (u,v)=>{const weave=Math.sin(u*Math.PI*2*24)*Math.sin(v*Math.PI*2*24),fold=clothFold(u,v),fuzz=periodicNoise(u*14,v*14,14,3)-.5,stain=periodicNoise(u*3,v*3,3,9)-.5,seam=Math.pow(Math.abs(Math.sin(u*Math.PI*4)),24);return .93+weave*.025+fuzz*.035+stain*.025-fold*.026-Math.pow(Math.abs(fold),2)*.022-seam*.12},
-  .9,2.0);
+  (u,v)=>{const weave=Math.sin(u*Math.PI*2*48)*Math.sin(v*Math.PI*2*48),fold=clothFold(u,v),fuzz=periodicNoise(u*28,v*28,28,3)-.5,stain=periodicNoise(u*3,v*3,3,9)-.5,seam=Math.pow(Math.abs(Math.sin(u*Math.PI*4)),24);return .92+weave*.032+fuzz*.046+stain*.03-fold*.026-Math.pow(Math.abs(fold),2)*.022-seam*.13},
+  .9,1.5);
  const leatherCrease=(u,v)=>Math.pow(Math.abs(Math.sin((u*4+Math.sin(v*Math.PI*2)*.5)*Math.PI*2)),8)+Math.pow(Math.abs(Math.sin((v*5+u*.7)*Math.PI*2)),10)*.6;
  const leatherSet=buildSet(
-  (u,v)=>(periodicNoise(u*18,v*18,18,5)-.5)*.55+(periodicNoise(u*7,v*7,7,11)-.5)*.35+leatherCrease(u,v)*.5+(periodicNoise(u*42,v*42,42,19)-.5)*.16,
-  (u,v)=>{const grain=periodicNoise(u*18,v*18,18,5)-.5,scuff=periodicNoise(u*4,v*4,4,23)-.5,crease=leatherCrease(u,v),stitch=Math.pow(Math.abs(Math.sin(v*Math.PI*8)),26)*.22;return .92+grain*.06+scuff*.05-crease*.1+scuff*scuff*.08-stitch*.1},
-  1.3,1.6);
- return {cloth:clothSet,leather:leatherSet};
+  (u,v)=>(periodicNoise(u*18,v*18,18,5)-.5)*.55+(periodicNoise(u*7,v*7,7,11)-.5)*.35+leatherCrease(u,v)*.5+(periodicNoise(u*64,v*64,64,19)-.5)*.2,
+  (u,v)=>{const grain=periodicNoise(u*18,v*18,18,5)-.5,fine=periodicNoise(u*64,v*64,64,19)-.5,scuff=periodicNoise(u*4,v*4,4,23)-.5,crease=leatherCrease(u,v),stitch=Math.pow(Math.abs(Math.sin(v*Math.PI*8)),26)*.22;return .92+grain*.06+fine*.035+scuff*.05-crease*.1+scuff*scuff*.08-stitch*.1},
+  1.3,1.35);
+ const skinPore=(u,v)=>Math.pow(Math.max(0,1-periodicNoise(u*64,v*64,64,31)*1.55),2);
+ const skinSet=buildSet(
+  (u,v)=>(periodicNoise(u*26,v*26,26,7)-.5)*.44+(periodicNoise(u*72,v*72,72,13)-.5)*.28-skinPore(u,v)*.5+(periodicNoise(u*9,v*9,9,17)-.5)*.16,
+  (u,v)=>{const broad=periodicNoise(u*9,v*9,9,17)-.5,fine=periodicNoise(u*72,v*72,72,13)-.5,pore=skinPore(u,v);return .94+broad*.04+fine*.035-pore*.065},
+  .55,1.4);
+ return {cloth:clothSet,leather:leatherSet,skin:skinSet};
 }
 const rigSurfaces=makeRigSurfaceTextures();
 const contactShadowTexture=(()=>{
- const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
- const g=ctx.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(0,0,0,0.72)');g.addColorStop(.5,'rgba(0,0,0,0.3)');g.addColorStop(1,'rgba(0,0,0,0)');
- ctx.fillStyle=g;ctx.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t;
+ const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
+ const g=ctx.createRadialGradient(64,64,3,64,64,62);g.addColorStop(0,'rgba(0,0,0,0.78)');g.addColorStop(.42,'rgba(0,0,0,0.42)');g.addColorStop(.78,'rgba(0,0,0,0.11)');g.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.fillStyle=g;ctx.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.anisotropy=maxAnisotropy;t.needsUpdate=true;return t;
 })();
+const contactShadowMaterial=new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,depthWrite:false,opacity:.55,color:'#020604',polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-1});
 const lanternGlowTexture=(()=>{
  const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
  const g=ctx.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'rgba(255,255,255,0.95)');g.addColorStop(.3,'rgba(255,255,255,0.35)');g.addColorStop(1,'rgba(255,255,255,0)');
@@ -260,13 +350,17 @@ const lanternGlowTexture=(()=>{
 })();
 function applyRimLight(material,color='#ffe3b8',strength=.3){
  const rimColor=new THREE.Color(color);
- material.onBeforeCompile=(shader)=>{
+ return addShaderPatch(material,`rim-${color}-${strength}`,shader=>{
   shader.uniforms.uRimColor={value:rimColor};shader.uniforms.uRimStrength={value:strength};
   shader.fragmentShader='uniform vec3 uRimColor; uniform float uRimStrength;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
    `{ float rigRim=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),3.6); outgoingLight+=uRimColor*rigRim*uRimStrength; }\n#include <opaque_fragment>`);
- };
- material.customProgramCacheKey=()=>`rigrim-${color}-${strength}`;
- return material;
+ });
+}
+const contactShadowGeo=new THREE.PlaneGeometry(1,1);contactShadowGeo.rotateX(-Math.PI/2);
+function addContactShadow(parent,w=1,d=1,y=.018,opacity=.5){
+ const material=opacity===.5?contactShadowMaterial:contactShadowMaterial.clone();
+ material.opacity=opacity;
+ const mesh=new THREE.Mesh(contactShadowGeo,material);mesh.position.y=y;mesh.scale.set(w,1,d);mesh.renderOrder=1;mesh.castShadow=false;mesh.receiveShadow=false;parent?.add(mesh);return mesh;
 }
 function rigPart(parent,geo,material,pos=[0,0,0],rot=[0,0,0],scale=[1,1,1]){
  const m=new THREE.Mesh(geo,material);m.position.set(pos[0],pos[1],pos[2]);m.rotation.set(rot[0],rot[1],rot[2]);m.scale.set(scale[0],scale[1],scale[2]);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
@@ -453,17 +547,19 @@ function makeCharacter(name,coat,hair,accent){
  const rigMat=(color,opts={})=>{
   const {kind='plain',roughness=.85,metalness=0,side=THREE.FrontSide,emissive=null,emissiveIntensity=1,transparent=false,opacity=1,depthWrite=true,rim=rimStrength,rimColorOverride=null,nScale=null}=opts;
   const material=new THREE.MeshStandardMaterial({color,roughness,metalness,side,transparent,opacity,depthWrite});
-  if(kind==='cloth'||kind==='leather'){
-   const surface=rigSurfaces[kind];material.map=surface.map;material.normalMap=surface.normalMap;
-   const strength=nScale??(kind==='cloth'?.34:.46);material.normalScale=new THREE.Vector2(strength,strength);
+  if(kind==='cloth'||kind==='leather'||kind==='skin'){
+   const surface=rigSurfaces[kind];material.map=surface.map;material.normalMap=surface.normalMap;material.roughnessMap=surface.roughnessMap;
+   const strength=nScale??(kind==='cloth'?.34:kind==='skin'?.26:.46);material.normalScale=new THREE.Vector2(strength,strength);
   }
   if(emissive){material.emissive.set(emissive);material.emissiveIntensity=emissiveIntensity}
+  const micro=kind==='cloth'?['weave',16,.34,.38]:kind==='leather'?['grain',16,.36,.42]:kind==='skin'?['pores',22,.17,.22]:['mineral',14,.2,.3];
+  applyMicroDetail(material,micro[0],micro[1],micro[2],micro[3]);
   if(rim>0)applyRimLight(material,rimColorOverride||rimColor,rim*.6);
   if(isBloomMaterial(material)){material.userData.bloom=true;emissiveMask.add(material);}
   return material;
  };
  const cloth2=(color,opts={})=>rigMat(color,{kind:'cloth',side:THREE.DoubleSide,...opts});
- const skin=rigMat(jackson?'#c99770':james?'#8b7466':'#d8a67f',{roughness:.74});
+ const skin=rigMat(jackson?'#c99770':james?'#8b7466':'#d8a67f',{kind:'skin',roughness:.74});
  const eyeMat=new THREE.MeshBasicMaterial({color:'#17130f'}),eyeWhite=rigMat('#e6dfd0',{roughness:.45,rim:0}),eyeGlint=new THREE.MeshBasicMaterial({color:'#fff7e8'});
  const soleDark=rigMat('#151311',{kind:'leather',roughness:.9,rim:.06});
  // Ranger palette
@@ -909,10 +1005,10 @@ function makeCharacter(name,coat,hair,accent){
  for(const l of legs)mergeRigParts(l);
  mergeRigParts(rig);
 
- // Soft ground contact shadows under both boots (root-level so jump bounces do not lift them)
- const blobMat=new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,depthWrite:false,opacity:.5,color:'#020604',polygonOffset:true,polygonOffsetFactor:-2});
+ // Soft ground contact shadows: a broad ambient pool plus each boot (root-level so jumps do not lift them).
+ addContactShadow(root,1.04,1.32,.008,.34);
  for(const side of [-1,1]){
-  const blob=new THREE.Mesh(new THREE.PlaneGeometry(.3,.44),blobMat);blob.rotation.x=-Math.PI/2;blob.position.set(side*.10,.014,-.035);blob.renderOrder=1;root.add(blob);
+  const blob=new THREE.Mesh(contactShadowGeo,contactShadowMaterial);blob.position.set(side*.10,.014,-.035);blob.scale.set(.3,1,.44);blob.renderOrder=1;root.add(blob);
  }
 
  const nameTag=document.createElement('div');nameTag.textContent=name;nameTag.className='character-tag';document.querySelector('#game').appendChild(nameTag);
@@ -923,6 +1019,9 @@ const jackson=makeCharacter('JACKSON','#617b5b','#392c25','#c9935e');
 const james=makeCharacter('JAMES','#344f68','#3c3028','#a6c5a2');
 const sarah=makeCharacter('SARAH','#8c6256','#5b382c','#d2ba77');
 const party=[jackson,james,sarah];party.forEach(c=>scene.add(c.root));
+// One pooled warm/arcane light follows the active weapon and flickers softly.
+const weaponAuraLight=new THREE.PointLight('#ffb45e',0,5.5,2);weaponAuraLight.visible=false;scene.add(weaponAuraLight);
+const weaponAuraPos=new THREE.Vector3();
 
 // The far end of the trail opens into a monumental ancient portal with a blue-purple vortex.
 const portalRig=new THREE.Group();portalRig.position.set(3,4.6,-72);portalRig.scale.setScalar(1.95);forest.add(portalRig);
@@ -983,7 +1082,7 @@ for(let i=0;i<16;i++){
 }
 
 // Cyan-rune signpost on the approach to the portal.
-const sign=new THREE.Group();sign.position.set(-5.7,.05,-56);sign.rotation.y=.42;forest.add(sign);
+const sign=new THREE.Group();sign.position.set(-5.7,.05,-56);sign.rotation.y=.42;forest.add(sign);addContactShadow(sign,3.1,.95,.012,.4);
 const signPost=makeMesh(new THREE.CylinderGeometry(.12,.18,2.4,8),materials.barkLight,sign);signPost.position.y=1.2;setShadow(signPost);
 const signBoard=makeMesh(new THREE.BoxGeometry(2.25,.72,.16),materials.barkLight,sign);signBoard.position.set(.65,2.05,.02);signBoard.rotation.z=.08;setShadow(signBoard);
 for(let i=0;i<5;i++){const rune=makeMesh(new THREE.TorusGeometry(.09+i*.018,.012,5,12,Math.PI*1.45),materials.cyanGlow,sign);rune.position.set(.15+i*.35,2.05,.11);rune.rotation.z=.2+i*.12}
@@ -1005,6 +1104,7 @@ for(const [x,z] of [[16,2],[15,26]]){
 for(let i=0;i<7;i++){const step=makeMesh(new THREE.BoxGeometry(7-i*.18,.38,1.15),i%2?portalStoneMat:materials.moss);step.position.set(3,4.6-i*.42,-67-i*.72);step.castShadow=true;step.receiveShadow=true;forest.add(step)}
 for(const side of [-1,1]){
   const standing=makeMesh(new THREE.CylinderGeometry(.48,.64,3.8,7),portalStoneMat);standing.position.set(3+side*5.1,2.15,-72.4);standing.rotation.z=side*.07;standing.castShadow=true;forest.add(standing);
+  const standingShadow=addContactShadow(forest,1.85,1.85,.18,.42);standingShadow.position.set(3+side*5.1,.18,-72.4);
   for(let j=0;j<4;j++){const rune=makeMesh(new THREE.BoxGeometry(.055,.34,.025),materials.cyanGlow,forest);rune.position.set(3+side*5.1+(j-1.5)*.18,1.4+j*.55,-71.95);rune.rotation.z=(j%2?-.5:.5)}
 }
 const portalVortexLight=new THREE.PointLight('#79dfff',15,26,1.4);portalVortexLight.position.set(3,7.4,-71.0);forest.add(portalVortexLight);
@@ -1047,7 +1147,7 @@ for(let i=0;i<44;i++){
 }
 // Ruined arch, plinths, glyph stones and old crystal growths.
 const ruinMat=mat('#747762',.91);weatherStone(ruinMat,91,.06);const crystalMaterials=[materials.crystal,materials.lilac,mat('#8de3e1',.2,.1,{emissive:'#4cb8c0',emissiveIntensity:1.5})];
-function pillar(parent,x,z,h=4,w=.65){const body=makeMesh(new THREE.BoxGeometry(w,h,w),ruinMat,parent);body.position.set(x,h/2+.18,z);body.rotation.y=(rand()-.5)*.16;body.castShadow=true;body.receiveShadow=true;const cap=makeMesh(new THREE.BoxGeometry(w*1.3,.28,w*1.3),materials.stone2,parent);cap.position.set(x,h+.3,z);cap.rotation.y=body.rotation.y;return body}
+function pillar(parent,x,z,h=4,w=.65){const body=makeMesh(new THREE.BoxGeometry(w,h,w),ruinMat,parent);body.position.set(x,h/2+.18,z);body.rotation.y=(rand()-.5)*.16;body.castShadow=true;body.receiveShadow=true;const cap=makeMesh(new THREE.BoxGeometry(w*1.3,.28,w*1.3),materials.stone2,parent);cap.position.set(x,h+.3,z);cap.rotation.y=body.rotation.y;const shadow=addContactShadow(parent,w*3.4,w*3.4,.165,.42);shadow.position.x=x;shadow.position.z=z;return body}
 for(const [x,z,h] of [[-8,-7,7],[-5,-8,5],[8,-8,6],[11,-4,4],[-12,3,5],[13,7,5],[4,12,3],[-3,14,4]])pillar(mainIsland,x,z,h,.72);
 // Crystal blades clustered in the sanctuary.
 for(let i=0;i<48;i++){
@@ -1134,7 +1234,9 @@ for(let i=0;i<edgeDetailCount*3&&placed<edgeDetailCount;i++){
   dummy.position.set(p.x+(rand()-.5)*.32,.07,p.z+(rand()-.5)*.32);dummy.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);dummy.scale.set(.75+rand(),.45+rand()*.35,.75+rand());dummy.updateMatrix();pebbleMesh.setMatrixAt(placed,dummy.matrix);
   dummy.position.set(p.x+(rand()-.5)*.25,.22+rand()*.38,p.z+(rand()-.5)*.25);dummy.rotation.set(rand()*Math.PI,rand()*Math.PI,rand()*Math.PI);dummy.scale.set(.6+rand()*.7,.25+rand()*.35,.6+rand()*.7);dummy.updateMatrix();leafMesh.setMatrixAt(placed,dummy.matrix);placed++;
 }
-grassMesh.count=pebbleMesh.count=leafMesh.count=placed;grassMesh.castShadow=grassMesh.receiveShadow=false;pebbleMesh.castShadow=pebbleMesh.receiveShadow=false;leafMesh.castShadow=leafMesh.receiveShadow=false;forest.add(grassMesh,pebbleMesh,leafMesh);
+grassMesh.count=pebbleMesh.count=leafMesh.count=placed;grassMesh.castShadow=grassMesh.receiveShadow=false;pebbleMesh.castShadow=pebbleMesh.receiveShadow=false;leafMesh.castShadow=leafMesh.receiveShadow=false;
+for(const mesh of [grassMesh,pebbleMesh,leafMesh]){mesh.frustumCulled=true;mesh.computeBoundingSphere()}
+forest.add(grassMesh,pebbleMesh,leafMesh);
 
 // Lightweight pooled combat visuals: gun flashes, sword arcs, and spell motes reuse scene meshes.
 const combatEffectPools={particles:[],swordArcs:[],glows:[]};
@@ -1214,7 +1316,7 @@ function triggerHitStop(seconds=.06,shake=.12){
 // Register emissive-only bloom targets after scene geometry is built.
 const magicalForest=buildMagicalForest({
   forest,skyWorld,scene,portalRig,materials,mat,makeMesh,setShadow,isMobileQuality,pathCurve,pathDistance,streamCurve1,streamCurve2,groundMat,
-  maxAnisotropy:renderer.capabilities.getMaxAnisotropy()
+  maxAnisotropy,contactShadowTexture,applyMicroDetail
 });
 function registerBloomTarget(root){
   root?.traverse?.(object=>{
@@ -1492,7 +1594,7 @@ const menuRosterPositions=[V(-3.5,0,31.8),V(-2.0,0,31.0),V(-0.5,0,30.2)];
 const menuRosterRotations=[-.32,-.29,-.25];
 
 function saveGameSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(gameSettings))}catch(_){}}
-function pixelRatioCap(){return gameSettings.quality==='low'?.85:gameSettings.quality==='balanced'?1.15:1.5}
+function pixelRatioCap(){return gameSettings.quality==='low'?1.0:gameSettings.quality==='balanced'?1.4:2.0}
 function syncSoundButton(){
  if(!ui.sound)return;
  ui.sound.setAttribute('aria-pressed',state.muted?'true':'false');
@@ -1595,10 +1697,10 @@ function applyMenuVisuals(){
  sun.color.set('#c9d8ef');sun.intensity=1.85;setSunDirection(22,40,22);
  fill.color.set('#49d6a2');fill.intensity=1.18;groundMat.color.set('#8ba28e');
  ambientGlow.color.set('#35e59c');ambientGlow.intensity=3.6;ambientGlow.position.set(10.6,5.2,-7);ambientGlow.visible=true;
- renderer.toneMappingExposure=1.18;
+ renderer.toneMappingExposure=1.05;
 }
 function applyGameplayVisuals(barrierSolved=false){
- forest.visible=true;skyWorld.visible=false;renderer.toneMappingExposure=1.22;
+ forest.visible=true;skyWorld.visible=false;renderer.toneMappingExposure=1.05;
  if(barrierSolved){
   scene.fog=new THREE.FogExp2('#050d1c',.0102);scene.background=new THREE.Color('#02060e');
   hemi.color.set('#7a92d4');hemi.groundColor.set('#0f1320');hemi.intensity=.92;
@@ -1621,7 +1723,7 @@ function applySkyVisuals(){
  applyGameplayVisuals(true);
  forest.visible=false;skyWorld.visible=true;
  scene.fog=new THREE.FogExp2('#8fb6c8',.0068);scene.background=new THREE.Color('#5d8dac');
- renderer.toneMappingExposure=1.0;
+ renderer.toneMappingExposure=1.05;
  hemi.color.set('#cfe2f5');hemi.groundColor.set('#455f70');hemi.intensity=1.45;
  hemiFill.color.set('#93c2e8');hemiFill.groundColor.set('#526c88');hemiFill.intensity=.26;
  sun.color.set('#fff0d6');sun.intensity=2.5;fill.color.set('#a6d9d2');fill.intensity=.85;setSunDirection(-24,42,-14);ambientGlow.visible=false;
@@ -1838,6 +1940,7 @@ function makeDeer(x,z){
   const neck=makeMesh(new THREE.CapsuleGeometry(.13,.45,4,7),fur,g);neck.position.set(.48,1.08,0);neck.rotation.z=.55;setShadow(neck);
   const head=makeMesh(new THREE.SphereGeometry(.18,8,6),fur,g);head.position.set(.65,1.34,0);setShadow(head);
   for(const sx of [-1,1])for(const sz of [-1,1]){const leg=makeMesh(new THREE.CapsuleGeometry(.055,.55,4,6),dark,g);leg.position.set(sx*.22,.32,sz*.2);setShadow(leg,false)}
+  addContactShadow(g,1.45,.72,.018,.46);
   return {type:'deer',mesh:g,base:new THREE.Vector3(x,0,z),phase:rand()*8,speed:.10+rand()*.05,range:2.8};
 }
 function makeRabbit(x,z){
@@ -1845,6 +1948,7 @@ function makeRabbit(x,z){
   const body=makeMesh(new THREE.SphereGeometry(.22,8,6),fur,g);body.position.y=.28;body.scale.set(1.25,.8,1);setShadow(body);
   const head=makeMesh(new THREE.SphereGeometry(.16,8,6),fur,g);head.position.set(.24,.43,0);setShadow(head);
   for(const s of [-1,1]){const ear=makeMesh(new THREE.CapsuleGeometry(.055,.28,4,6),fur,g);ear.position.set(.22+s*.07,.62,0);ear.rotation.z=s*.08;setShadow(ear,false)}
+  addContactShadow(g,.66,.46,.014,.44);
   return {type:'rabbit',mesh:g,base:new THREE.Vector3(x,0,z),phase:rand()*10,speed:.55+rand()*.25,range:1.4};
 }
 for(let i=0;i<5;i++)daylightWildlife.push(makeDeer(-11-rand()*10,20+rand()*24));
@@ -1860,12 +1964,12 @@ for(const pond of pondSpecs){
  for(let i=0;i<7;i++){const rock=makeMesh(new THREE.DodecahedronGeometry(.18+rand()*.32,0),materials.stone,forest);rock.position.set(pond.x+(rand()-.5)*pond.r*1.7,.14,pond.z+(rand()-.5)*pond.r*1.7);rock.scale.y=.55;rock.rotation.set(rand(),rand()*6,rand())}
  for(let i=0;i<5;i++){const lily=makeMesh(new THREE.CircleGeometry(.22+rand()*.18,12),mat('#557a45',.82),forest);lily.position.set(pond.x+(rand()-.5)*pond.r*1.35,.055,pond.z+(rand()-.5)*pond.r*1.35);lily.rotation.x=-Math.PI/2;lily.rotation.z=rand()*6;pondWildlife.push({type:'lily',mesh:lily,base:lily.position.clone(),phase:rand()*5,speed:.2+rand()*.2})}
 }
-function makeFrog(x,z){const g=new THREE.Group();g.position.set(x,.09,z);forest.add(g);const body=makeMesh(new THREE.SphereGeometry(.12,8,6),mat('#66894e',.82),g);body.scale.set(1,.55,.8);body.position.y=.10;const eyeMat=mat('#d4d6a0',.7,0,{emissive:'#9a9f66',emissiveIntensity:.15});for(const sx of [-1,1]){const eye=makeMesh(new THREE.SphereGeometry(.035,6,5),eyeMat,g);eye.position.set(sx*.07,.19,.05)}return {type:'frog',mesh:g,base:g.position.clone(),phase:rand()*8,speed:.4+rand()*.25,range:.12}}
+function makeFrog(x,z){const g=new THREE.Group();g.position.set(x,.09,z);forest.add(g);const body=makeMesh(new THREE.SphereGeometry(.12,8,6),mat('#66894e',.82),g);body.scale.set(1,.55,.8);body.position.y=.10;const eyeMat=mat('#d4d6a0',.7,0,{emissive:'#9a9f66',emissiveIntensity:.15});for(const sx of [-1,1]){const eye=makeMesh(new THREE.SphereGeometry(.035,6,5),eyeMat,g);eye.position.set(sx*.07,.19,.05)}addContactShadow(g,.34,.28,-.07,.4);return {type:'frog',mesh:g,base:g.position.clone(),phase:rand()*8,speed:.4+rand()*.25,range:.12}}
 for(const pond of pondSpecs){for(let i=0;i<3;i++)pondWildlife.push(makeFrog(pond.x+(rand()-.5)*pond.r*1.45,pond.z+(rand()-.5)*pond.r*1.45))}
 // Snakes and salamanders occupy the damp banks without changing the trail.
 const reptileWildlife=[];
-for(let i=0;i<10;i++){const g=new THREE.Group();g.position.set((i%2?-1:1)*(11+rand()*9),.07,rand()*70-42);forest.add(g);for(let j=0;j<4;j++){const seg=makeMesh(new THREE.SphereGeometry(.09,7,5),j%3?mat('#647947',.82):mat('#9e714a',.82),g);seg.position.set(j*.13,.03,Math.sin(j*.9+i)*.08)}reptileWildlife.push({type:'snake',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.35+rand()*.25,range:1.1})}
-for(let i=0;i<8;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,.07,rand()*80-48);forest.add(g);const body=makeMesh(new THREE.CapsuleGeometry(.055,.22,4,6),mat('#b84f38',.78,0,{emissive:'#6a2519',emissiveIntensity:.12}),g);body.rotation.z=Math.PI/2;reptileWildlife.push({type:'salamander',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.5+rand()*.3,range:.8})}
+for(let i=0;i<10;i++){const g=new THREE.Group();g.position.set((i%2?-1:1)*(11+rand()*9),.07,rand()*70-42);forest.add(g);for(let j=0;j<4;j++){const seg=makeMesh(new THREE.SphereGeometry(.09,7,5),j%3?mat('#647947',.82):mat('#9e714a',.82),g);seg.position.set(j*.13,.03,Math.sin(j*.9+i)*.08)}addContactShadow(g,.95,.34,-.042,.4);reptileWildlife.push({type:'snake',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.35+rand()*.25,range:1.1})}
+for(let i=0;i<8;i++){const g=new THREE.Group();g.position.set((rand()-.5)*28,.07,rand()*80-48);forest.add(g);const body=makeMesh(new THREE.CapsuleGeometry(.055,.22,4,6),mat('#b84f38',.78,0,{emissive:'#6a2519',emissiveIntensity:.12}),g);body.rotation.z=Math.PI/2;addContactShadow(g,.56,.3,-.042,.38);reptileWildlife.push({type:'salamander',mesh:g,base:g.position.clone(),phase:rand()*10,speed:.5+rand()*.3,range:.8})}
 // Tiny flies glimmer above the pond surfaces.
 const pondFlies=[];for(const pond of pondSpecs)for(let i=0;i<18;i++){const fly=makeMesh(new THREE.SphereGeometry(.018,5,4),new THREE.MeshBasicMaterial({color:'#dbe8a0'}),forest);fly.position.set(pond.x+(rand()-.5)*pond.r*1.6,.28+rand()*.55,pond.z+(rand()-.5)*pond.r*1.6);pondFlies.push({mesh:fly,base:fly.position.clone(),phase:rand()*12,speed:.8+rand()*1.3})}
 const keys={},mobileMove={forward:false,back:false,left:false,right:false,run:false};
@@ -2514,7 +2618,7 @@ function startCinematic(){
 function finishCinematic(){if(!state.cinematic)return;state.cinematic=false;portalRig.scale.setScalar(portalBaseScale);portalLight.intensity=16;ui.cinematic.classList.add('hidden');enterSkyRealm()}
 const cinematicCaptions=['A light where no light should be…','Jackson reaches toward the impossible.','The forest bends. The three friends become one shadow.','Somewhere above the clouds, stone begins to remember.'];
 function enterSkyRealm(){
- state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8fb6c8',.0068);scene.background=new THREE.Color('#5d8dac');renderer.toneMappingExposure=1.0;hemi.color.set('#cfe2f5');hemi.groundColor.set('#455f70');hemi.intensity=1.45;hemiFill.color.set('#93c2e8');hemiFill.groundColor.set('#526c88');hemiFill.intensity=.26;sun.color.set('#fff0d6');sun.intensity=2.5;fill.color.set('#a6d9d2');fill.intensity=.85;setSunDirection(-24,42,-14);ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
+ state.realm='sky';forest.visible=false;skyWorld.visible=true;scene.fog=new THREE.FogExp2('#8fb6c8',.0068);scene.background=new THREE.Color('#5d8dac');renderer.toneMappingExposure=1.05;hemi.color.set('#cfe2f5');hemi.groundColor.set('#455f70');hemi.intensity=1.45;hemiFill.color.set('#93c2e8');hemiFill.groundColor.set('#526c88');hemiFill.intensity=.26;sun.color.set('#fff0d6');sun.intensity=2.5;fill.color.set('#a6d9d2');fill.intensity=.85;setSunDirection(-24,42,-14);ambientGlow.visible=false;player.position.set(0,0,18);state.yaw=0;
  party.forEach((c,i)=>{c.root.position.set([-1.2,0,1.2][i],0,18)});
  ui.chapter.textContent='THE SHATTERED SKY';ui.location.textContent='AETHERIS';ui.locationSub.textContent='THE FIRST ISLE';ui.arrival.classList.remove('hidden');ui.game?.classList.remove('chapter-complete');ui.game?.classList.add('arrival-open');ui.prompt.classList.remove('visible');
  grantXp(350);
@@ -2639,7 +2743,15 @@ function animateCharacter(c,index,dt,elapsed){
   fx.light.intensity=on?12:0;fx.light.visible=on;
  }
 }
-function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;magicalForest?.update(dt,elapsed);portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
+function updatePortalAndWorld(dt,elapsed){portalShader.uniforms.uTime.value=elapsed;magicalForest?.update(dt,elapsed,menuMode?camera.position:activeCharacter().root.position,!menuMode);portalRig.rotation.y=Math.sin(elapsed*.45)*.04;portalRing.rotation.z=elapsed*.12;portalOuter.rotation.z=-elapsed*.08;portalRig.children.forEach(c=>{if(c.geometry?.type==='OctahedronGeometry')c.rotation.y+=dt*.7});waterfallShader.uniforms.uTime.value=elapsed;waterShader.uniforms.uTime.value=elapsed;streamShader.uniforms.uTime.value=elapsed;forestButterflies.forEach((b,i)=>{const w=Math.sin(elapsed*b.speed+b.phase);b.mesh.position.x=b.base.x+w*.28;b.mesh.position.y=b.base.y+Math.sin(elapsed*b.speed*1.7+b.phase)*.18;b.mesh.position.z=b.base.z+Math.cos(elapsed*b.speed*.8+b.phase)*.22;b.mesh.rotation.z=w*.18;b.mesh.children.forEach((wing,j)=>{wing.rotation.y=Math.sin(elapsed*(8+i*.07)+j*Math.PI)*.75})});
+ const auraTarget=activeCharacter();
+ if(auraTarget&&!state.cinematic){
+  if(auraTarget.weaponPivot)auraTarget.weaponPivot.getWorldPosition(weaponAuraPos);else auraTarget.root.getWorldPosition(weaponAuraPos);
+  weaponAuraPos.y+=.12;weaponAuraLight.position.lerp(weaponAuraPos,1-Math.exp(-dt*14));
+  const auraClass=auraTarget.classId,wave=.84+.11*Math.sin(elapsed*6.4+auraClass*2.1)+.05*Math.sin(elapsed*14.3+auraClass);
+  weaponAuraLight.color.set(auraClass===0?'#ffb45e':auraClass===1?'#a67cff':'#b06bff');
+  weaponAuraLight.intensity=(auraClass===0?1.7:2.3)*wave;weaponAuraLight.distance=auraClass===0?4.6:5.4;weaponAuraLight.visible=true;
+ }else weaponAuraLight.visible=false;
  const fp=forestMotePositions,s=forestMoteSeeds;for(let i=0;i<forestMoteCount;i++){const j=i*3,k=i*4;fp[j]=forestMoteBaseX[i]+Math.sin(elapsed*s[k+1]*.37+s[k])*s[k+2]*.75;fp[j+1]=forestMoteBaseY[i]+Math.sin(elapsed*s[k+1]+s[k])*s[k+2];fp[j+2]=forestMoteBaseZ[i]+Math.cos(elapsed*s[k+1]*.31+s[k])*s[k+2]*.55}forestMoteGeo.attributes.position.needsUpdate=true;
  const sp=skyMotePositions,ss=skyMoteSeeds;for(let i=0;i<skyMoteCount;i++){const j=i*3;sp[j+1]=ss[j+2]+Math.sin(elapsed*ss[j+1]+ss[j])*.55}skyMoteGeo.attributes.position.needsUpdate=true;
  staffCrystalMeshes.forEach(crystal=>{crystal.material.emissiveIntensity=1.45+Math.sin(elapsed*2.2)*.32;});
