@@ -3,7 +3,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 // Visual-only magical forest dressing. Every prop added here sits outside the
 // playable trail lane and has no collision, trigger, or camera side effects.
 export function buildMagicalForest(ctx){
-  const {forest,portalRig,materials,mat,makeMesh,setShadow,isMobileQuality,pathCurve,pathDistance,streamCurve1,streamCurve2,groundMat,maxAnisotropy=8}=ctx;
+  const {forest,portalRig,materials,mat,makeMesh,setShadow,isMobileQuality,pathCurve,pathDistance,streamCurve1,streamCurve2,groundMat,maxAnisotropy=8,contactShadowTexture,applyMicroDetail}=ctx;
+  const micro=typeof applyMicroDetail==='function'?applyMicroDetail:()=>{};
+  const TEX_SIZE=512;
   const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   const lerp=(a,b,t)=>a+(b-a)*t;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -41,7 +43,7 @@ export function buildMagicalForest(ctx){
   const canvasTex=(canvas,srgb=true)=>{
     const t=new THREE.CanvasTexture(canvas);
     t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
-    t.anisotropy=Math.min(8,maxAnisotropy||8);t.needsUpdate=true;return t;
+    t.anisotropy=Math.max(1,maxAnisotropy||1);t.needsUpdate=true;return t;
   };
   function generateMaps(size,sample,srgb=true){
     const cA=document.createElement('canvas'),cR=document.createElement('canvas'),cB=document.createElement('canvas');
@@ -57,13 +59,14 @@ export function buildMagicalForest(ctx){
     xA.putImageData(iA,0,0);xR.putImageData(iR,0,0);xB.putImageData(iB,0,0);
     return {map:canvasTex(cA,srgb),roughnessMap:canvasTex(cR,false),bumpMap:canvasTex(cB,false)};
   }
-  function weather(material,maps,{bump=.09,color='#ffffff'}={}){
+  function weather(material,maps,{bump=.09,color='#ffffff',microKind='mineral',microRepeat=16,microStrength=.36,microRough=.4}={}){
     material.map=maps.map;material.roughnessMap=maps.roughnessMap;material.bumpMap=maps.bumpMap;
-    material.bumpScale=bump;material.roughness=1;material.metalness=0;material.color.set(color);material.needsUpdate=true;
+    material.bumpScale=bump;material.roughness=1;material.metalness=0;material.color.set(color);
+    micro(material,microKind,microRepeat,microStrength,microRough);material.needsUpdate=true;
     return material;
   }
 
-  const barkMaps=generateMaps(256,(u,v)=>{
+  const barkMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const warp=tfbm(u,v,3,3,41,2)-.5;
     const ridge=1-Math.abs(tfbm(u+warp*.16,v*.52,10,6,47,3)*2-1);
     const fine=tfbm(u,v,44,36,53,2);
@@ -77,7 +80,7 @@ export function buildMagicalForest(ctx){
     const ro=176+(1-ridge)*42+moss*18;
     return [r,g,b,ro,114+ridge*104+fine*26-moss*14];
   });
-  const groundMaps=generateMaps(256,(u,v)=>{
+  const groundMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const clump=tfbm(u,v,6,6,71,3),blade=tfbm(u,v,28,28,73,2),soil=tfbm(u,v,5,5,79,3),fine=tfbm(u,v,52,52,83,2);
     let r=18+clump*23,g=34+clump*37+blade*10,b=29+clump*21;
     const dirt=smooth(58,76,soil*100);
@@ -86,7 +89,7 @@ export function buildMagicalForest(ctx){
     r+=fleck;g+=fleck*1.3;b+=fleck*.6;
     return [r,g,b,194+clump*24,110+clump*62+blade*40+fine*18];
   });
-  const trailMaps=generateMaps(256,(u,v)=>{
+  const trailMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const clump=tfbm(u,v,5,5,91,3),peb=tfbm(u,v,18,18,97,2),grit=tfbm(u,v,50,50,101,2),stone=smooth(55,72,tfbm(u,v,13,13,103,3)*100),moss=smooth(62,79,tfbm(u,v,7,7,107,3)*100);
     let base=108+clump*34;
     let r=base+18,g=base+4,b=base-13;
@@ -94,7 +97,7 @@ export function buildMagicalForest(ctx){
     r=lerp(r,88,moss*.34);g=lerp(g,102,moss*.34);b=lerp(b,80,moss*.34);
     return [r+grit*10,g+grit*9,b+grit*8,190+clump*28,124+clump*46+peb*32+stone*22-moss*12];
   });
-  const stoneMaps=generateMaps(256,(u,v)=>{
+  const stoneMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const cloud=tfbm(u,v,5,5,113,3),fine=tfbm(u,v,40,40,127,2),ridge=1-Math.abs(tfbm(u,v,8,8,131,3)*2-1);
     const crack=Math.pow(ridge,10)>.62?1:0,moss=smooth(60,78,tfbm(u,v,6,5,137,3)*100),lichen=smooth(68,84,tfbm(u,v,17,15,139,2)*100);
     let base=65+cloud*40+fine*14-ridge*17;
@@ -104,7 +107,7 @@ export function buildMagicalForest(ctx){
     if(crack){r*=.55;g*=.57;b*=.6}
     return [r,g,b,204+cloud*26,105+cloud*58+ridge*48+fine*20-crack*30];
   });
-  const woodMaps=generateMaps(128,(u,v)=>{
+  const woodMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const warp=tfbm(u,v,3,3,149,2)-.5,grain=tfbm(u+warp*.08,v*.25,5,24,151,3),fine=tfbm(u,v,36,30,157,2),knot=tfbm(u,v,9,6,163,2);
     const seam=Math.min(...[.25,.5,.75].map(s=>Math.abs(u-s)));
     const seamDark=1-smooth(0,.025,seam);
@@ -113,7 +116,7 @@ export function buildMagicalForest(ctx){
     const damp=1-seamDark*.55;r*=damp;g*=damp;b*=damp;
     return [r,g,b,196+fine*26,108+grain*68+fine*34-seamDark*34];
   });
-  const roofMaps=generateMaps(128,(u,v)=>{
+  const roofMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const row=Math.floor(v*6),tx=u*4+(row%2)*.5,fu=tx-Math.floor(tx),fv=v*6-row;
     const edge=1-smooth(0,.10,Math.min(Math.min(fu,1-fu)*.85,Math.min(fv,1-fv)*.55));
     const cloud=tfbm(u,v,5,5,173,3),fine=tfbm(u,v,30,30,179,2);
@@ -124,7 +127,7 @@ export function buildMagicalForest(ctx){
     r*=1-edge*.55;g*=1-edge*.55;b*=1-edge*.55;
     return [r,g,b,204+fine*24,86+cloud*52+fine*34+edge*110];
   });
-  const plasterMaps=generateMaps(128,(u,v)=>{
+  const plasterMaps=generateMaps(TEX_SIZE,(u,v)=>{
     const cloud=tfbm(u,v,4,4,191,3),stain=tfbm(u,v,9,9,193,2),fine=tfbm(u,v,44,44,197,2);
     let base=112+cloud*52+fine*15;
     let r=base*1.08+10,g=base*.92+8,b=base*.72+2;
