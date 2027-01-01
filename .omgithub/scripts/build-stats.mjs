@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const MAX_ATTEMPTS = 8
+const MAX_ATTEMPTS = 32
 const readText = (directory, name) => { try { return readFileSync(join(directory, name), 'utf8').trim() } catch { return '' } }
 const readJson = (directory, name) => { try { return JSON.parse(readFileSync(join(directory, name), 'utf8')) } catch { return null } }
 
@@ -10,6 +10,9 @@ const readJson = (directory, name) => { try { return JSON.parse(readFileSync(joi
 export function buildStats(directory, now = Date.now()) {
   if (!directory) return {}
   const stats = {}
+  // start-opencode-serve clears opencode-proxy on a return to direct.
+  const ip = (readText(directory, 'opencode-proxy') && readText(directory, 'warp-ip')) || readText(directory, 'direct-ip')
+  if (ip) stats.worker_ip = ip
   const warp = readJson(directory, 'warp-status.json')
   if (warp && typeof warp === 'object') {
     stats.warp = { decision: warp.decision, result: warp.result }
@@ -22,7 +25,10 @@ export function buildStats(directory, now = Date.now()) {
   if (/^[a-f0-9]{40}$/i.test(runtime)) stats.runtime = runtime.toLowerCase()
   const attempts = readJson(directory, 'model-attempts.json')
   if (Array.isArray(attempts) && attempts.length) {
-    stats.attempts = attempts.slice(-MAX_ATTEMPTS).map(({ model, outcome, code, error_class, duration_ms }) => ({ model, outcome, code, ...(error_class ? { error_class } : {}), duration_ms }))
+    stats.attempts = attempts.slice(-MAX_ATTEMPTS).map(({ model, outcome, code, error_class, duration_ms, started_at, ip, egress, requests, http_429 }) => ({
+      model, outcome, code, ...(error_class ? { error_class } : {}), duration_ms,
+      ...(started_at ? { started_at, ip, egress, requests, http_429 } : {})
+    }))
     const done = attempts.findLast(attempt => attempt?.code === 0)
     if (done?.model) stats.final_model = done.model
     // OpenCode's own working time: wall time of each `opencode run` attempt (spawn to exit + terminal check).

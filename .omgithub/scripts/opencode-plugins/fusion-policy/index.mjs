@@ -1,3 +1,4 @@
+import { observeDeepSeek } from './deepseek.mjs'
 // Companion-runner plugin artifact. A2 web deployment does not install runner plugins.
 export const FUSION_RUNNER_POLICY = Object.freeze({ compactionAttempts: 3, compactionMs: 300000, writeChunkChars: 12000 })
 export const LARGE_FILE_GUIDANCE = 'For large files, first write a small working skeleton, then use focused edits or append chunks of at most 12000 characters. Never send an entire large game in one write-tool call. Each tool argument must finish within the model output budget. After an output-length failure, switch to smaller chunks or edits rather than retrying the same giant write. Validate syntax and the final file after the last chunk.'
@@ -8,6 +9,7 @@ export function createFusionRunnerPolicy({ now = Date.now, log = message => cons
   return {
     id: 'omgithub.fusion-runner-policy',
     async setup(context) {
+      await observeDeepSeek(context.session, process.env.OPENCODE_WEB_DIR)
       await context.session.hook('context', event => {
         if (!isFusion(event)) return
         if (!event.system.some(part => part.text === LARGE_FILE_GUIDANCE)) event.system.push({ type: 'text', text: LARGE_FILE_GUIDANCE })

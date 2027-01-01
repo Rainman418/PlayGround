@@ -1,3 +1,4 @@
+import { activityRecorder, lastRunnerWork, runnerDeadline } from './runner-watch.mjs'
 import { createV2Client, v2SessionUrl } from './opencode-v2-api.mjs'
 import { V2LifecycleBridge, isV2MainInterrupt, isV2MainPrompt } from './session-lifecycle-v2.mjs'
 import { registerRun } from './run-record.mjs'
@@ -162,8 +163,7 @@ export function requestWorkerOrigin(webUrl, host) {
 
 export function v2PairPage(origin, sessionID) {
   const session = v2SessionUrl(origin, sessionID)
-  // OpenCode 2.2.2's web client persists its server registry in this key.
-  // Redeem in the embedded origin so storage partitioning matches the chat.
+  // Let the embedded 2.7 client redeem its own one-time pairing code.
   return `<!doctype html><meta name="viewport" content="width=device-width"><title>Connecting OpenCode</title>
     <p id="status" role="status">Connecting OpenCode…</p><button id="retry" hidden>Retry connection</button>
     <script>
@@ -175,18 +175,7 @@ export function v2PairPage(origin, sessionID) {
         if (!pairResponse.ok) throw new Error('Pairing unavailable');
         const { code } = await pairResponse.json();
         if (!/^[A-Za-z0-9_-]+$/.test(code || '')) throw new Error('Invalid pairing code');
-        const response = await fetch('/auth/connect/' + encodeURIComponent(code), { headers: { accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(12000) });
-        if (!response.ok) throw new Error('Pairing failed');
-        const { token } = await response.json();
-        if (typeof token !== 'string' || !token) throw new Error('Missing pairing token');
-        const key = 'opencode.global.dat:server';
-        let state = {}; try { state = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
-        if (!state || typeof state !== 'object' || Array.isArray(state)) state = {};
-        const list = Array.isArray(state.list) ? state.list : [];
-        state.list = list.filter(item => item?.http?.url !== location.origin && item?.url !== location.origin && item !== location.origin);
-        state.list.push({ type: 'http', http: { url: location.origin, password: token } });
-        localStorage.setItem(key, JSON.stringify(state));
-        location.replace(${JSON.stringify(session)});
+        location.replace(${JSON.stringify(session)} + '#pair=' + encodeURIComponent(code));
       } catch {
         status.textContent = 'Could not connect to OpenCode.';
         retry.hidden = false; retry.onclick = connect;
@@ -216,7 +205,7 @@ async function serve() {
       const appURL = readFileSync(join(directory, 'app-url'), 'utf8').trim()
       if (!appURL) throw new Error('Preview failed: app tunnel unavailable')
       await child(process.execPath, [join(env.RUNTIME_DIR, 'scripts/session-deploy.mjs')], { signal, env: { ...env, APP_URL: appURL, CHECKPOINT_COMMIT: checkpoint.commit, CHECKPOINT_GENERATION: checkpoint.generation, MAIN_MESSAGE_ID: messageID, DEPLOYMENT_GENERATION: String(generation) } })
-      writeFileSync(join(directory, 'runner-activity.json'), JSON.stringify({ at: Date.now() }))
+      writeFileSync(join(directory, 'delivery-activity.json'), JSON.stringify({ at: Date.now() }))
     },
     awaiting: async ({ messageID }) => {
       const id = mainID()
@@ -247,7 +236,7 @@ async function serve() {
   let messageGate = Promise.resolve()
   const proxy = createServer(async (req, res) => {
     try {
-      if (req.method === 'GET' && req.url === '/omgithub/connect') {
+      if (req.method === 'GET' && (req.url === '/omgithub/chat' || req.url === '/omgithub/connect')) {
         const origin = requestWorkerOrigin(readFileSync(join(directory, 'web-url'), 'utf8').trim(), req.headers.host)
         const page = v2PairPage(origin, mainID())
         res.setHeader('content-type', 'text/html; charset=utf-8')
@@ -264,7 +253,15 @@ async function serve() {
         return
       }
       if (req.url === '/omgithub/heartbeat') { await heartbeat(); res.end('ok'); return }
-      if (req.url === '/omgithub/reconcile') { await reconcile(); res.end('ok'); return }
+      if (req.url === '/omgithub/reconcile') {
+        // Only expose ordering and outcomes, never the transcript.
+        let projection = null
+        await reconcile(({ id, busy, messages }) => {
+          projection = { id, busy, messages: messages.map(({ id, type, outcome, error }) => ({ id, type, outcome, error: Boolean(error) })) }
+        })
+        res.end(JSON.stringify(projection))
+        return
+      }
       if (req.url === '/omgithub/deployment') { res.setHeader('content-type', 'application/json'); res.end(readFileSync(join(directory, 'deployment-status.json'), 'utf8')); return }
       if (isV2MainInterrupt(req.method, req.url, mainID())) { bridge.sessionID = mainID(); bridge.beforeInterrupt() }
       if (isV2MainPrompt(req.method, req.url, mainID())) {
@@ -310,10 +307,12 @@ async function serve() {
   const heartbeatTimer = setInterval(() => void heartbeat(), 30000)
   // Independent watchdog covers validation, preview holds and silent main processes.
   const startedAt = Number(env.JOB_STARTED_AT) * 1000 || Date.now()
+  const recordActivity = activityRecorder(directory, 'events')
   let lastWork = startedAt
   const deadlineTimer = setInterval(() => {
-    try { lastWork = Math.max(lastWork, JSON.parse(readFileSync(join(directory, 'runner-activity.json'), 'utf8')).at || 0) } catch {}
-    const reason = Date.now() - startedAt >= 18000000 ? 'five-hour limit' : Date.now() - lastWork >= 3600000 ? 'one hour idle' : null
+    const now = Date.now()
+    lastWork = lastRunnerWork(directory, lastWork, now)
+    const reason = runnerDeadline({ started: startedAt, lastActivity: lastWork, now })
     if (reason) {
       console.error(`Runner stopped: ${reason}`)
       writeFileSync(join(directory, 'runner-stop.json'), JSON.stringify({ reason }))
@@ -351,10 +350,10 @@ async function serve() {
       finally { clearTimeout(deadline); terminateChildren(); writeFileSync(join(directory, 'lifecycle-shutdown.json'), JSON.stringify({ exitCode: process.exitCode || 0 })); process.exit(process.exitCode || 0) }
     })
   })
-  async function reconcile() {
+  async function reconcile(onSnapshot) {
     const id = mainID()
     if (!id || lifecycle.stopping) return
-    bridge.sessionID = id; await bridge.reconcile()
+    bridge.sessionID = id; await bridge.reconcile({ onSnapshot })
   }
   // Reconnect the event stream, not a checkpoint timer. Reconcile missed idle
   // events after reconnecting so the first quick response is not lost.
@@ -365,11 +364,7 @@ async function serve() {
         if (event.type === 'server.connected') await reconcile()
         bridge.sessionID = mainID()
         if (bridge.sessionID) {
-          // Only session work resets the idle deadline. Heartbeats and browser polls do not.
-          const id = event.data?.sessionID || event.data?.info?.sessionID || event.data?.part?.sessionID
-          if (id === bridge.sessionID && /^(session\.execution\.|message\.|part\.|tool\.)/.test(event.type)) {
-            writeFileSync(join(directory, 'runner-activity.json'), JSON.stringify({ at: Date.now() }))
-          }
+          recordActivity(event, bridge.sessionID)
           await bridge.observe(event)
         }
       }
