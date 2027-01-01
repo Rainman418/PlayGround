@@ -1,9 +1,6 @@
 name: OpenCode
-run-name: "OpenCode #${{ github.event.issue.number || inputs.issue_number }}"
+run-name: "OpenCode #${{ inputs.issue_number }}"
 on:
-  issues:
-    types:
-      - opened
   workflow_dispatch:
     inputs:
       issue_number:
@@ -12,7 +9,7 @@ on:
         description: Existing issue to run
 permissions: {}
 concurrency:
-  group: opencode-issue-${{ github.repository }}-${{ github.event.issue.number || inputs.issue_number }}
+  group: opencode-issue-${{ github.repository }}-${{ inputs.issue_number }}
   cancel-in-progress: false
 jobs:
   prepare:
@@ -36,7 +33,7 @@ jobs:
         continue-on-error: true
         shell: bash
         env:
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           /usr/bin/time -p node --input-type=module <<'NODE'
@@ -70,7 +67,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           /usr/bin/time -p curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors --max-time 15 \
@@ -92,7 +89,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
         run: |
           sequence=$(/usr/bin/time -p node -p 'Date.now()')
@@ -105,7 +102,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.needs.prepare.outputs.issue_number }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
           OMGITHUB_ORIGIN: ${{ vars.OMGITHUB_ORIGIN || 'https://omgithub.com' }}
           OUTCOME: ${{ job.status }}
         run: |
@@ -119,7 +116,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: /usr/bin/time -p node .omgithub/scripts/run-slots.mjs
-    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'OpenCode'))
     concurrency:
       group: omgithub-runner-admission-${{ github.repository }}
       cancel-in-progress: false
@@ -510,36 +506,7 @@ jobs:
         run: |
           set -euo pipefail
           install -d "$PROJECT_DIR"
-          template_dir="$RUNTIME_DIR/.github/templates"
-          base_template="$template_dir/agents.template.md"
-          echo "Loading worker templates from $template_dir for labels: $LABELS_JSON"
-          [[ -f "$base_template" ]] || { echo "Missing worker base template: $base_template" >&2; exit 1; }
-          cp "$base_template" "$PROJECT_DIR/Agents.md"
-
-          append_template() {
-            local template="$1"
-            [[ -f "$template" ]] || { echo "Missing worker label template: $template" >&2; exit 1; }
-            printf '\n' >> "$PROJECT_DIR/Agents.md"
-            cat "$template" >> "$PROJECT_DIR/Agents.md"
-          }
-
-          # Match issue labels and request hashtags to template stems generically.
-          template_keys="$(node -e '
-            const labels = JSON.parse(process.env.LABELS_JSON || "[]");
-            const tags = [...(process.env.COMMENT_BODY || "").matchAll(/(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_-]+)/g)].map(match => match[1]);
-            const keys = [...labels, ...tags].map(key => key.trim().toLowerCase());
-            const platform = keys.includes("mac") ? "mac" : "linux";
-            process.stdout.write(JSON.stringify([...keys.filter(key => key !== "mac" && key !== "linux"), platform]));
-          ')"
-          while IFS= read -r template; do
-            template_name="${template##*/}"
-            template_stem="${template_name%.md}"
-            if jq -e --arg name "$template_stem" \
-              'any(.[]; ((ascii_downcase | gsub("^[[:space:]]+|[[:space:]]+$"; "")) == ($name | ascii_downcase)))' \
-              <<< "$template_keys" >/dev/null; then
-              append_template "$template"
-            fi
-          done < <(find "$template_dir" -maxdepth 1 -type f -name '*.md' ! -name 'agents.template.md' -print | sort)
+          node "$RUNTIME_DIR/scripts/worker-instructions.mjs"
       - name: Mark issue in progress
         continue-on-error: true
         uses: actions/github-script@v7
@@ -661,10 +628,13 @@ jobs:
         run: |
           set -euo pipefail
           install -d -m 700 "$OPENCODE_WEB_DIR"
-          # Exact runner commit for this run; build-stats reports it so the project can show it.
+          # Colab already reports its public IP at boot.
+          if [[ "${OMGITHUB_HOST:-}" != colab ]]; then
+            curl -fsS --noproxy '*' --max-time 4 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n 's/^ip=//p' > "$OPENCODE_WEB_DIR/direct-ip" || true
+          fi
           printf '%s\n' "$RUNTIME_REF" > "$OPENCODE_WEB_DIR/runtime-ref.txt"
-          # Pinned: the image-history plugin targets the v2.2.5 plugin API (session.context, shell.create.before).
-          OPENCODE_VERSION="${OPENCODE_PINNED_VERSION:-2.2.5}"
+          # Pinned: the image-history plugin targets the v2.7.0 plugin API (session.context, shell.create.before).
+          OPENCODE_VERSION="${OPENCODE_PINNED_VERSION:-2.7.0}"
           [[ "$OPENCODE_VERSION" =~ ^2\.[0-9]+\.[0-9]+$ ]]
           /usr/bin/time -p curl --fail --silent --show-error --location https://opencode.ai/v2/install -o "$OPENCODE_WEB_DIR/install-v2.sh"
           /usr/bin/time -p bash "$OPENCODE_WEB_DIR/install-v2.sh" --version "$OPENCODE_VERSION" --no-modify-path
@@ -1142,7 +1112,7 @@ jobs:
           gh release create "$tag" "${release_assets[@]}" \
             --target "$TARGET_SHA" \
             --title "OpenCode logs for run #${GITHUB_RUN_NUMBER}" \
-            --notes "Generated OpenCode response and execution logs for workflow run [#${GITHUB_RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})." \
+            --notes "Generated OpenCode response and execution logs for workflow run [#${GITHUB_RUN_NUMBER}](${OMGITHUB_RUN_URL:-https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}})." \
             --latest=false
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1196,7 +1166,7 @@ jobs:
           script: |
             require(`${process.env.RUNTIME_DIR}/.github/scripts/github-rate-observer.cjs`).attach(github, process.env.OPENCODE_WEB_DIR);
             const number = Number(process.env.TRIGGER_ISSUE_NUMBER);
-            const runUrl = `https://github.com/${process.env.TARGET_REPOSITORY}/actions/runs/${context.runId}`;
+            const runUrl = process.env.OMGITHUB_RUN_URL || `https://github.com/${process.env.TARGET_REPOSITORY}/actions/runs/${context.runId}`;
             const warn = (error) => core.warning(error.message);
             await github.rest.issues.createComment({
               owner: process.env.TARGET_OWNER,
